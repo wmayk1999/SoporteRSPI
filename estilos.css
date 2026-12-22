@@ -1,6 +1,7 @@
 :root{--oscuro:#0a3f78;--azul:#0b5cad;--fondo:#f3f6fa;--tinta:#14263b;--suave:#52647a;--linea:#d5dee8;--borde:#8da0b5}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:15px/1.45 'Public Sans',Arial,sans-serif}
 h1,h2,p{margin:0}
 h1,h2,legend{line-height:1.2}
@@ -12,6 +13,10 @@ label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;
 label i{font-style:normal;font-weight:400;color:var(--suave)}
 small{font-weight:400;font-size:13px;color:var(--suave)}
 input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--borde);border-radius:8px;background:#fff;font-weight:400;font-size:16px}
+select{text-overflow:ellipsis}
+/* En iPhone, la fecha se sale de su caja y se centra si no se le quita el estilo propio. */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0}
+input::-webkit-date-and-time-value{text-align:left}
 textarea{resize:vertical;line-height:1.45}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 20px;border:1px solid var(--azul);border-radius:8px;background:var(--azul);color:#fff;font-weight:600;text-decoration:none;cursor:pointer}
 .btn.claro{background:#fff;color:var(--azul);border-color:var(--borde)}
@@ -36,7 +41,8 @@ form{display:flex;flex-direction:column;gap:20px}
 fieldset{margin:0;min-width:0}
 legend{float:left;width:100%;padding:0;margin-bottom:20px;font-size:19px;font-weight:700}
 legend+*{clear:both}
-.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:20px;align-items:start}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:20px;align-items:start}
+#nombre-completo{display:none}
 .ancho{grid-column:1/-1}
 .trampa{position:absolute;left:-9999px}
 #listo{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -98,6 +104,13 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .responder{display:flex;flex-direction:column;gap:14px}
 [aria-invalid=true]{border:2px solid #a32015}
 label .error{font-size:14px}
+.volver{display:none}
+@media(max-width:1079px){
+.tickets>#detalle{display:none}
+.tickets.abierto>section{display:none}
+.tickets.abierto>#detalle{display:flex}
+.volver{display:inline-flex;align-self:flex-start}
+}
 @media(max-width:640px){
 header{padding:10px 16px;flex-wrap:nowrap;gap:10px}
 .marca{gap:10px;min-width:0}
@@ -135,8 +148,14 @@ tbody tr>*,tbody tr:hover>*,tbody tr.elegido>*{border:0;padding:0;background:non
 tbody td:nth-child(2){grid-column:1/-1;grid-row:2;font-weight:600}
 tbody td:nth-child(3){grid-column:1/-1;grid-row:3}
 tbody td:nth-child(4){grid-column:2;grid-row:1}
+#nombre-completo:not(:empty){display:block}
 .abrir{min-height:28px}
 #detalle{flex-basis:100%}
+#detalle h2{font-size:18px}
+#detalle .cabeza{flex-wrap:nowrap}
+.dashboard .cabeza .btn{width:100%}
+.meses b{font-size:11px}
+.meses>div:nth-last-child(even) small{color:transparent}
 }
 .visto circle{fill:#e1f3e8}
 .visto path{fill:none;stroke:#17603a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}

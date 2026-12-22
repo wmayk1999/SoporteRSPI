@@ -6,7 +6,7 @@
 <title>Soporte técnico · Red de Salud Puerto Inca</title>
 <link rel="icon" href="img/LogoRed.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilos.css?v=9">
+<link rel="stylesheet" href="estilos.css?v=10">
 </head>
 <body>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
@@ -27,17 +27,17 @@
             <label>Sistema<select name="sistema" required></select></label>
             <label>Motivo<select name="motivo" required></select></label>
             <label>MicroRed<select name="microred" required></select></label>
-            <label>Establecimiento<select name="establecimiento" required></select></label>
+            <label>Establecimiento<select name="establecimiento" required></select><small id="nombre-completo"></small></label>
           </div>
     </fieldset>
     <fieldset class="tarjeta">
       <legend>2. Sus datos</legend>
           <div class="campos">
-            <label>DNI<input name="dni" required inputmode="numeric" maxlength="9" pattern="[0-9]{8,9}" placeholder="8 o 9 dígitos" data-error="El DNI debe tener 8 o 9 dígitos"></label>
+            <label>DNI<input name="dni" required inputmode="numeric" pattern="[0-9]{8,9}" placeholder="8 o 9 dígitos" data-error="El DNI debe tener 8 o 9 dígitos"></label>
             <label>Nombres y apellidos<input name="nombreApellidos" required maxlength="120" autocomplete="name" autocapitalize="characters" placeholder="Como figuran en su DNI"></label>
             <label id="campo-nacimiento" hidden>Fecha de nacimiento<input name="fechaNacimiento" type="date"></label>
             <label>Correo electrónico<input name="correo" type="email" required maxlength="120" autocomplete="email" inputmode="email" autocapitalize="none" placeholder="nombre@gmail.com" pattern=".+@(gmail\.com|hotmail\.com|outlook\.com|outlook\.es)" data-error="Use un correo de Gmail, Hotmail u Outlook"><small>Aquí le llegará la respuesta.</small></label>
-            <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel-national" required inputmode="numeric" maxlength="9" pattern="9[0-9]{8}" placeholder="9 dígitos, empieza en 9" data-error="Debe tener 9 dígitos y empezar en 9"></label>
+            <label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel-national" required inputmode="numeric" pattern="9[0-9]{8}" placeholder="9 dígitos, empieza en 9" data-error="Debe tener 9 dígitos y empezar en 9"></label>
             <label>Profesión<select name="profesion" required></select></label>
             <label id="campo-colegio" hidden><span>N° de colegio profesional <i>(opcional)</i></span><input name="nroColegio" maxlength="20" placeholder="Ej.: 12345"></label>
             <label>Modalidad de contrato<select name="modalidadContrato" required></select></label>
@@ -103,8 +103,8 @@
   </main>
 </div>
 
-<script src="config.js?v=9"></script>
-<script src="datos.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="datos.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

@@ -21,6 +21,8 @@ let avisoId;
 function avisar(texto) { $('aviso').textContent = texto; $('aviso').hidden = false; clearTimeout(avisoId); avisoId = setTimeout(() => { $('aviso').hidden = true; }, 6000); }
 function error(id, texto) { $(id).textContent = texto || ''; $(id).hidden = !texto; }
 
+const ES_ANGOSTO = matchMedia('(max-width:1079px)'); // el mismo corte que estilos.css
+
 /* ---------- Formulario ---------- */
 const form = $('form'), campo = form.elements;
 
@@ -28,6 +30,7 @@ function llenar(select, opciones, vacio) { select.replaceChildren(el('option', {
 function establecimientos() { const m = campo.microred.value; llenar(campo.establecimiento, (ESTABLECIMIENTOS[m] || []).map((x) => [x, x]), m ? 'Seleccione' : 'Primero elija la MicroRed'); }
 function condicional(id, nombre, visible) { $(id).hidden = !visible; campo[nombre].required = visible; if (!visible) campo[nombre].value = ''; }
 function condicionales() {
+  $('nombre-completo').textContent = campo.establecimiento.value.length > 24 ? campo.establecimiento.value : ''; // en el celular, la lista lo corta
   const profesion = campo.profesion.value;
   $('campo-colegio').hidden = !profesion || ES_TECNICO(profesion);
   if ($('campo-colegio').hidden) campo.nroColegio.value = '';
@@ -66,6 +69,14 @@ llenar(campo.modalidadContrato, MODALIDADES, 'Seleccione');
 reiniciar();
 campo.microred.addEventListener('change', establecimientos);
 form.addEventListener('change', condicionales);
+// Al pegar o autocompletar, el número puede traer espacios o el +51.
+function soloDigitos(c) {
+  let v = c.value.replace(/\D/g, '');
+  if (c === campo.whatsapp) v = v.replace(/^51(?=9\d{8}$)/, '');
+  v = v.slice(0, 9);
+  if (v !== c.value) c.value = v;
+}
+[campo.dni, campo.whatsapp].forEach((c) => c.addEventListener('input', () => soloDigitos(c)));
 form.addEventListener('input', (e) => { marcar(e.target); error('form-error'); });
 $('limpiar').addEventListener('click', reiniciar);
 $('otra').addEventListener('click', reiniciar);
@@ -96,7 +107,7 @@ function prepararGoogle() {
   const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
   s.onload = () => {
     google.accounts.id.initialize({ client_id: CONFIG.GOOGLE_CLIENT_ID, callback: entrar });
-    google.accounts.id.renderButton($('google'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: 300 });
+    google.accounts.id.renderButton($('google'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: Math.min(300, $('google').clientWidth) });
   };
   s.onerror = () => { googleListo = false; error('entrar-error', 'No se pudo cargar el acceso de Google. Revise su internet y recargue la página.'); };
   document.head.append(s);
@@ -112,6 +123,7 @@ async function entrar(respuesta) {
 function cerrar(mensaje) {
   sesion = null; tickets = null; actual = null;
   sessionStorage.removeItem('sesion');
+  $('tickets').classList.remove('abierto');
   $('items').replaceChildren(); $('detalle').replaceChildren(); $('cifras').replaceChildren(); $('graficos').replaceChildren();
   location.hash = mensaje ? 'entrar' : '';
   mostrar();
@@ -123,7 +135,8 @@ async function llamarPanel(action, datos) {
 }
 
 /* ---------- Panel ---------- */
-let tickets = null, actual = null, limite = POR_PAGINA, cargando = false;
+let tickets = null, actual = null, limite = POR_PAGINA, cargando = false, ultimaCarga = 0;
+const CADA = 30 * 60000; // el panel se actualiza solo cada 30 minutos
 
 // La hoja guarda "21/12/2026, 3:27:17 p. m."
 function aFecha(t) {
@@ -136,21 +149,42 @@ function aFecha(t) {
 const limpio = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function estado(texto) { $('conteo').textContent = texto; $('estado-panel').textContent = texto; }
-async function cargar() {
+function hayBorrador() { const a = $('detalle').querySelector('textarea'); return !!a && a.value !== a.defaultValue; }
+async function cargar(sola) {
   if (cargando) return;
-  cargando = true; $('actualizar').disabled = true; estado('Cargando tickets…');
+  const inicio = Date.now();
+  cargando = true; $('actualizar').disabled = true;
+  if (!sola) estado('Cargando tickets…');
   try {
-    const r = await llamarPanel('getTickets');
-    tickets = r.tickets.map((t) => ({ ...t, cuando: aFecha(t.fecha) })).sort((a, b) => (b.cuando || 0) - (a.cuando || 0));
+    const r = await llamar('getTickets', { sesion });
+    if (!sesion) throw new ErrorServicio('Sesión cerrada', 'CERRADA');
+    // Se conserva el mismo objeto de cada ticket: la respuesta que se está escribiendo depende de él.
+    const previos = new Map((tickets || []).map((t) => [t.ticket, t]));
+    tickets = r.tickets.map((t) => {
+      const previo = previos.get(t.ticket) || {};
+      return previo.respondido > inicio ? previo : Object.assign(previo, t, { cuando: aFecha(t.fecha) });
+    }).sort((a, b) => (b.cuando || 0) - (a.cuando || 0));
     const elegido = $('f-sistema').value;
     llenar($('f-sistema'), [...new Set(tickets.map((t) => t.sistema))].filter(Boolean).sort().map((s) => [s, s]), 'Todos');
     $('f-sistema').value = elegido;
     actual = actual && tickets.find((t) => t.ticket === actual.ticket);
-    pintarLista(); pintarDetalle(); pintarResumen();
-    $('estado-panel').textContent = '';
-  } catch (x) { estado(x.message); avisar(x.message); }
+    ultimaCarga = Date.now();
+    pintarLista(); pintarResumen();
+    const enCurso = hayBorrador() || $('detalle').querySelector('.cargando');
+    if (!actual || !enCurso || (!sola && actual.estado === 'Atendido')) pintarDetalle();
+    if (!actual) $('tickets').classList.remove('abierto');
+    $('estado-panel').textContent = `Actualizado a las ${new Date().toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' })} · se actualiza solo cada 30 minutos`;
+  } catch (x) {
+    if (x.code === 'SESION' && !hayBorrador()) cerrar(x.message);
+    else if (x.code === 'SESION') { ultimaCarga = Date.now(); avisar('Su sesión venció. Copie la respuesta que está escribiendo antes de volver a entrar.'); }
+    else if (!sola && x.code !== 'CERRADA') { estado(x.message); avisar(x.message); }
+  }
   cargando = false; $('actualizar').disabled = false;
 }
+function cargarSiToca() {
+  if (sesion && tickets && !document.hidden && !$('vista-panel').hidden && !document.querySelector('.cargando') && Date.now() - ultimaCarga >= CADA) cargar(true);
+}
+setInterval(cargarSiToca, 60000);
 
 function filtrados() {
   const q = limpio($('buscar').value.trim()), est = $('f-estado').value, sis = $('f-sistema').value;
@@ -172,10 +206,26 @@ function pintarLista() {
       el('th', { scope: 'row' }, abrir, el('small', { textContent: t.fecha })), el('td', { textContent: t.nombre }),
       el('td', {}, el('div', { textContent: MOTIVO[t.motivo] || t.motivo }), el('small', { textContent: t.sistema })),
       el('td', {}, chip(t.estado)));
-    fila.addEventListener('click', () => { actual = t; pintarLista(); pintarDetalle(); $('detalle').focus({ preventScroll: true }); if (innerWidth < 1080) $('detalle').scrollIntoView(); });
+    fila.addEventListener('click', () => { actual = t; pintarLista(); pintarDetalle(); abrirDetalle(); });
     return fila;
   }));
   $('mas').hidden = lista.length <= limite;
+}
+// En celular y tablet el ticket ocupa la pantalla; el botón Atrás del equipo vuelve a la lista.
+let altura = 0;
+function abrirDetalle() {
+  if (ES_ANGOSTO.matches) {
+    altura = scrollY;
+    $('tickets').classList.add('abierto');
+    history.pushState({ detalle: true }, '');
+    scrollTo(0, 0);
+  }
+  $('detalle').focus({ preventScroll: true });
+}
+function verLista() {
+  if (!$('tickets').classList.contains('abierto')) return;
+  $('tickets').classList.remove('abierto');
+  scrollTo(0, altura);
 }
 const chip = (estado) => el('span', { className: estado === 'Atendido' ? 'chip ok' : 'chip', textContent: estado });
 function pintarDetalle() {
@@ -184,7 +234,7 @@ function pintarDetalle() {
   const atendido = t.estado === 'Atendido';
   const datos = [['Solicitante', t.nombre], ['DNI', t.dni], ['Fecha de nacimiento', t.fechaNacimiento], ['Sistema', t.sistema], ['MicroRed', t.microred], ['Establecimiento', t.establecimiento],
     ['Correo', t.correo], ['WhatsApp', t.whatsapp], ['Profesión', t.profesion], ['N° de colegio', t.nroColegio], ['Contrato', t.modalidad], ['Fin de contrato', t.finContrato]].filter((p) => p[1]);
-  const ficha = el('div', {}, el('dl', {}, ...datos.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))),
+  const ficha = el('div', {}, el('dl', {}, ...datos.map(([k, v]) => el('div', { className: ['Solicitante', 'Establecimiento', 'Correo'].includes(k) ? 'ancho' : '' }, el('dt', { textContent: k }), el('dd', { textContent: v })))),
     t.descripcion ? el('p', { className: 'texto', textContent: t.descripcion }) : null);
   let pie;
   if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }));
@@ -196,7 +246,9 @@ function pintarDetalle() {
     wa.addEventListener('click', () => responder(t, area, [correo, wa], true));
     pie = el('div', { className: 'responder' }, el('label', {}, 'Respuesta sugerida', area), el('div', { className: 'botones' }, correo, wa));
   }
-  $('detalle').replaceChildren(el('div', { className: 'cabeza' }, el('h2', { textContent: t.ticket }), chip(t.estado)),
+  const volver = el('button', { type: 'button', className: 'btn claro volver', textContent: '← Volver a la lista' });
+  volver.addEventListener('click', () => history.back());
+  $('detalle').replaceChildren(volver, el('div', { className: 'cabeza' }, el('h2', { textContent: t.ticket }), chip(t.estado)),
     el('p', {}, el('strong', { textContent: MOTIVO[t.motivo] || t.motivo }), el('br'), el('span', { className: 'suave', textContent: t.fecha })), ficha, pie);
 }
 async function responder(t, area, botones, conWhatsapp) {
@@ -208,7 +260,7 @@ async function responder(t, area, botones, conWhatsapp) {
   botones[conWhatsapp ? 1 : 0].classList.add('cargando');
   try {
     const r = await llamarPanel('responderTicket', { ticket: t.ticket, respuesta });
-    t.estado = 'Atendido'; t.respuesta = respuesta;
+    t.estado = 'Atendido'; t.respuesta = respuesta; t.respondido = Date.now();
     if (ventana) {
       const texto = `Hola ${t.nombre}, respuesta a su ticket ${t.ticket}:\n\n${respuesta}\n\nÁrea de Soporte - Red de Salud Puerto Inca`;
       ventana.opener = null;
@@ -288,7 +340,7 @@ $('salir').addEventListener('click', () => { const s = sesion; cerrar(); llamar(
 const VERSION = Number(new URL(document.querySelector('script[src^="app.js"]').src).searchParams.get('v'));
 function sePuedeRecargar() {
   if (document.querySelector('.cargando') || !$('vista-entrar').hidden) return false; // enviando o iniciando sesión
-  if (!$('vista-panel').hidden) { const a = $('detalle').querySelector('textarea'); return !a || a.value === a.defaultValue; }
+  if (!$('vista-panel').hidden) return !hayBorrador();
   return $('listo').hidden && [...campo].every((c) => !c.closest('label') || !c.value.trim());
 }
 async function revisarVersion() {
@@ -301,9 +353,11 @@ async function revisarVersion() {
     location.reload();
   } catch (e) { /* sin conexión: se intenta en la próxima revisión */ }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarVersion(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { revisarVersion(); cargarSiToca(); } });
 setInterval(revisarVersion, 300000);
 revisarVersion();
 
+window.addEventListener('popstate', verLista);
+document.querySelector('[data-seccion=tickets]').addEventListener('click', verLista);
 window.addEventListener('hashchange', mostrar);
 mostrar();
