@@ -85,7 +85,7 @@ const RESPUESTAS = {
 
 'SUSALUD': {
     'Creación de Usuario': 
-        'Su usuario ha sido creado. Revise su correo para obtener la contraseña temporal.\n\nEnlace: https://app8.susalud.gob.pe:8380/\n\nRecomendaciones:\n- Conserve el número de ticket para futuras consultas\n- Si no encuentra el mensaje busque en spam o en papelera\n- Si tiene dudas adicionales, comuníquese con el área de sistemas',
+        'Su usuario ha sido creado. Revise su correo para obtener la contraseña temporal.\n\nEnlace: https://app8.susalud.gob.pe:8380/login\n\nRecomendaciones:\n- Conserve el número de ticket para futuras consultas\n- Si no encuentra el mensaje busque en spam o en papelera\n- Si tiene dudas adicionales, comuníquese con el área de sistemas',
 
     'Olvidé mi contraseña': 
         'La contraseña ha sido restablecida. Revise su correo para obtener la nueva clave temporal.\n\nRecomendaciones:\n- Si no encuentra el mensaje, revise su bandeja de spam\n- Intente nuevamente después de 5 minutos en caso de no recibir el correo'
@@ -93,7 +93,7 @@ const RESPUESTAS = {
 
 'FICHAS FAMILIARES': {
     'Creación de Usuario': 
-        'Su cuenta ha sido creada. Su usuario y contraseña inicial corresponden a su número de DNI.\n\nEnlace: https://fichasfamiliares.minsa.gob.pe/\n\nRecomendaciones:\n- Guarde esta información de forma segura\n- Cambie la contraseña en su primer acceso',
+        'Su cuenta ha sido creada. Su usuario y contraseña inicial corresponden a su número de DNI.\n\nEnlace: https://fichafamiliar.diresahuanuco.gob.pe/\n\nRecomendaciones:\n- Guarde esta información de forma segura\n- Cambie la contraseña en su primer acceso',
 
     'Olvidé mi contraseña': 
         'La contraseña ha sido restablecida. Para acceder, use su número de DNI como clave temporal.\n\nRecomendaciones:\n- Cambie la contraseña temporal por una más segura\n- Si presenta inconvenientes, comuníquese con el área de sistemas'
@@ -103,8 +103,8 @@ const RESPUESTAS = {
 const ENLACES = {
   'HIS MINSA': 'https://websalud.minsa.gob.pe/hisminsa',
   'SIHCE': 'https://sihce.minsa.gob.pe/',
-  'SUSALUD': 'https://app8.susalud.gob.pe:8380/',
-  'FICHAS FAMILIARES': 'https://fichasfamiliares.minsa.gob.pe/',
+  'SUSALUD': 'https://app8.susalud.gob.pe:8380/login',
+  'FICHAS FAMILIARES': 'https://fichafamiliar.diresahuanuco.gob.pe/',
   'REFCON': 'https://refcon.minsa.gob.pe/refconv02/'
 };
 const MOTIVO_2027 = 'Habilitar para el año 2027';

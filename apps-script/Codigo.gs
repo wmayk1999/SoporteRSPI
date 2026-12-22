@@ -22,8 +22,8 @@ const MOTIVO_2027 = 'Habilitar para el año 2027';
 const ENLACES = {
   'HIS MINSA': 'https://websalud.minsa.gob.pe/hisminsa',
   'SIHCE': 'https://sihce.minsa.gob.pe/',
-  'SUSALUD': 'https://app8.susalud.gob.pe:8380/',
-  'FICHAS FAMILIARES': 'https://fichasfamiliares.minsa.gob.pe/',
+  'SUSALUD': 'https://app8.susalud.gob.pe:8380/login',
+  'FICHAS FAMILIARES': 'https://fichafamiliar.diresahuanuco.gob.pe/',
   'REFCON': 'https://refcon.minsa.gob.pe/refconv02/'
 };
 
