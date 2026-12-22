@@ -28,19 +28,32 @@ function llenar(select, opciones, vacio) { select.replaceChildren(el('option', {
 function establecimientos() { const m = campo.microred.value; llenar(campo.establecimiento, (ESTABLECIMIENTOS[m] || []).map((x) => [x, x]), m ? 'Seleccione' : 'Primero elija la MicroRed'); }
 function condicional(id, nombre, visible) { $(id).hidden = !visible; campo[nombre].required = visible; if (!visible) campo[nombre].value = ''; }
 function condicionales() {
+  const profesion = campo.profesion.value;
+  $('campo-colegio').hidden = !profesion || ES_TECNICO(profesion);
+  if ($('campo-colegio').hidden) campo.nroColegio.value = '';
   condicional('campo-otro', 'otroMotivo', campo.motivo.value === 'Otro');
   condicional('campo-nacimiento', 'fechaNacimiento', campo.sistema.value === 'SUSALUD');
   condicional('campo-fin', 'finContrato', !!campo.modalidadContrato.value && !SIN_FIN_CONTRATO.includes(campo.modalidadContrato.value));
 }
+// El mensaje va junto al campo: en el celular, el final del formulario no se ve.
+function marcar(c, texto) {
+  const l = c.closest('label'), previo = l.querySelector('.error');
+  if (previo) previo.remove();
+  if (texto) { c.setAttribute('aria-invalid', 'true'); l.append(el('span', { className: 'error', textContent: texto })); } else c.removeAttribute('aria-invalid');
+}
 function revisar() {
+  [...campo].forEach((c) => { if (c.willValidate && c.closest('label')) marcar(c); });
   const malo = [...campo].find((c) => c.willValidate && (!c.checkValidity() || (c.required && !c.value.trim())));
   if (!malo) return true;
   const etiqueta = (malo.closest('label').querySelector('span') || malo.closest('label').firstChild).textContent.trim();
-  error('form-error', malo.value.trim() && malo.dataset.error ? malo.dataset.error : `Complete el campo «${etiqueta}».`);
-  malo.focus();
+  const invalido = malo.value.trim() && malo.dataset.error;
+  marcar(malo, invalido || ({ 'select-one': 'Elija una opción', date: 'Elija la fecha' }[malo.type] || 'Complete este campo'));
+  error('form-error', invalido || `Falta completar «${etiqueta}».`);
+  malo.focus({ preventScroll: true });
+  malo.closest('label').scrollIntoView({ block: 'center' });
   return false;
 }
-function reiniciar() { form.reset(); establecimientos(); condicionales(); error('form-error'); form.hidden = false; $('listo').hidden = true; }
+function reiniciar() { form.reset(); [...campo].forEach((c) => { if (c.closest('label')) marcar(c); }); establecimientos(); condicionales(); error('form-error'); form.hidden = false; $('listo').hidden = true; }
 
 llenar(campo.sistema, SISTEMAS, 'Seleccione');
 llenar(campo.motivo, MOTIVOS, 'Seleccione');
@@ -50,6 +63,7 @@ llenar(campo.modalidadContrato, MODALIDADES, 'Seleccione');
 reiniciar();
 campo.microred.addEventListener('change', establecimientos);
 form.addEventListener('change', condicionales);
+form.addEventListener('input', (e) => { marcar(e.target); error('form-error'); });
 $('limpiar').addEventListener('click', reiniciar);
 $('otra').addEventListener('click', reiniciar);
 form.addEventListener('submit', async (e) => {

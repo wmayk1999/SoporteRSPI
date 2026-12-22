@@ -2,8 +2,10 @@
 const SISTEMAS = [["HIS MINSA", "HIS MINSA"], ["SIHCE", "SIHCE"], ["SUSALUD", "SUSALUD"], ["FICHAS FAMILIARES", "FICHAS FAMILIARES"]];
 const MOTIVOS = [["Olvidé mi contraseña", "Restablecer contraseña"], ["Usuario Inactivo-Bloqueado", "Habilitar usuario bloqueado"], ["Habilitar para el año 2027", "Habilitar para el año 2027"], ["Creación de Usuario", "Creación de usuario"], ["Baja de Usuario", "Baja de usuario"], ["Actualización de Datos", "Actualización de datos"], ["Error en el Sistema", "Error en el sistema"], ["Otro", "Otro"]];
 const PROFESIONES = [["Lic. Enfermería", "Lic. Enfermería"], ["Obstetriz", "Obstetriz"], ["Agente Comunitario", "Agente Comunitario"], ["Tec. Computación", "Tec. Computación"], ["Estadistico", "Estadístico"], ["Medico General", "Médico General"], ["Biologo", "Biólogo"], ["Medico Gineco-Obstetra", "Médico Gineco-Obstetra"], ["Medico Pediatra", "Médico Pediatra"], ["Medico Psiquiatra", "Médico Psiquiatra"], ["Odontologo", "Odontólogo"], ["Psicologo", "Psicólogo"], ["Tec. Enfermería", "Tec. Enfermería"], ["Tec. Laboratorio", "Tec. Laboratorio"], ["Tec. Farmacia", "Tec. Farmacia"], ["Veterinario", "Veterinario"], ["Quimico Farmaceutico", "Químico Farmacéutico"], ["Nutricionista", "Nutricionista"], ["Otros", "Otros No Especificados"], ["Otros Técnicos y Auxiliares", "Otros Técnicos y Auxiliares"]];
-const MODALIDADES = [["Nombrado DL.276", "Nombrado DL.276"], ["CAS. DL.1057 Temporal", "CAS. DL.1057 Temporal"], ["CAS. DL.1057 Indeterminado", "CAS. DL.1057 Indeterminado"], ["CAS DL.728", "CAS DL.728"], ["Suplencia DL.276", "Suplencia DL.276"], ["Suplencia DL.1057", "Suplencia DL.1057"], ["SERUMS", "SERUMS"], ["Locación", "Locación"], ["Otros", "Otros"]];
-const SIN_FIN_CONTRATO = ["Nombrado DL.276", "CAS. DL.1057 Indeterminado"];
+const MODALIDADES = [["Nombrado DL.276", "Nombrado DL.276"], ["Nombrado DL.728", "Nombrado DL.728"], ["CAS. DL.1057 Temporal", "CAS. DL.1057 Temporal"], ["CAS. DL.1057 Indeterminado", "CAS. DL.1057 Indeterminado"], ["CAS DL.728", "CAS DL.728"], ["Suplencia DL.276", "Suplencia DL.276"], ["Suplencia DL.1057", "Suplencia DL.1057"], ["SERUMS", "SERUMS"], ["Locación", "Locación"], ["Otros", "Otros"]];
+const SIN_FIN_CONTRATO = ["Nombrado DL.276", "Nombrado DL.728", "CAS. DL.1057 Indeterminado"];
+// A los técnicos no se les pide número de colegio profesional.
+const ES_TECNICO = (profesion) => /^(tec\.|otros técnicos)/i.test(profesion);
 
 const ESTABLECIMIENTOS = {
     'PUERTO INCA': [

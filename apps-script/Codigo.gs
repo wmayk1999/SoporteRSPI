@@ -17,8 +17,6 @@ const COL_ESTADO = 17;
 const SESION_SEGUNDOS = 21600; // 6 horas, el máximo de CacheService
 const MAX_POR_HORA = 6;        // solicitudes por DNI
 
-const SISTEMAS = ['HIS MINSA', 'SIHCE', 'SUSALUD', 'FICHAS FAMILIARES'];
-const MICROREDES = ['PUERTO INCA', 'CODO DEL POZUZO', 'HONORIA', 'TOURNAVISTA', 'YUYAPICHIS'];
 
 function doGet() {
   return json_({ status: 'success', message: 'Servicio de soporte activo' });
@@ -117,8 +115,9 @@ function nuevoTicket_(d) {
     descripcion: texto_(d.descripcionDetallada, 2000)
   };
 
-  if (SISTEMAS.indexOf(s.sistema) === -1) throw new ErrorUsuario_('Seleccione el sistema');
-  if (MICROREDES.indexOf(s.microred) === -1) throw new ErrorUsuario_('Seleccione la MicroRed');
+  // Las listas viven solo en datos.js: agregar una opción no exige volver a publicar este script.
+  if (!s.sistema) throw new ErrorUsuario_('Seleccione el sistema');
+  if (!s.microred) throw new ErrorUsuario_('Seleccione la MicroRed');
   if (!s.establecimiento) throw new ErrorUsuario_('Seleccione el establecimiento');
   if (!s.motivo) throw new ErrorUsuario_('Seleccione el motivo');
   if (!/^\d{8,9}$/.test(s.dni)) throw new ErrorUsuario_('El DNI debe tener 8 o 9 dígitos');
