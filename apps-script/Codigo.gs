@@ -18,6 +18,15 @@ const SESION_SEGUNDOS = 21600; // 6 horas, el máximo de CacheService
 const MAX_POR_HORA = 6;        // solicitudes por DNI
 
 
+const MOTIVO_2027 = 'Habilitar para el año 2027';
+const ENLACES = {
+  'HIS MINSA': 'https://websalud.minsa.gob.pe/hisminsa',
+  'SIHCE': 'https://sihce.minsa.gob.pe/',
+  'SUSALUD': 'https://app8.susalud.gob.pe:8380/',
+  'FICHAS FAMILIARES': 'https://fichasfamiliares.minsa.gob.pe/',
+  'REFCON': 'https://refcon.minsa.gob.pe/refconv02/'
+};
+
 function doGet() {
   return json_({ status: 'success', message: 'Servicio de soporte activo' });
 }
@@ -252,8 +261,15 @@ function correoRecibido_(s, ticket) {
     htmlBody: plantilla_('Solicitud recibida', '<p>Estimado/a <strong>' + esc_(s.nombre) + '</strong>:</p>' +
       '<p>Registramos su solicitud. Su número de ticket es:</p><p style="font-size:24px;font-weight:bold;color:#17603f">' + ticket + '</p>' +
       filas_([['Sistema', s.sistema], ['Motivo', s.motivo], ['Establecimiento', s.establecimiento]]) +
-      '<p>Le responderemos a este correo.</p>')
+      '<p>Le responderemos a este correo.</p>' + aviso2027_(s))
   });
+}
+
+function aviso2027_(s) {
+  if (s.motivo !== MOTIVO_2027) return '';
+  const enlace = ENLACES[s.sistema];
+  return '<p style="background:#fff0d6;padding:14px;border-radius:8px"><strong>Importante:</strong> cuando le avisemos que su usuario está habilitado, ingrese ese mismo día para activarlo.' +
+    (enlace ? '<br><a href="' + enlace + '">' + enlace + '</a>' : '') + '</p>';
 }
 
 function correoRespuesta_(t, respuesta) {

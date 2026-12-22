@@ -97,4 +97,15 @@ const RESPUESTAS = {
         'La contraseña ha sido restablecida. Para acceder, use su número de DNI como clave temporal.\n\nRecomendaciones:\n- Cambie la contraseña temporal por una más segura\n- Si presenta inconvenientes, comuníquese con el área de sistemas'
     }
 };
+// Enlace de ingreso de cada sistema. Si cambia uno, cámbielo también en apps-script/Codigo.gs.
+const ENLACES = {
+  'HIS MINSA': 'https://websalud.minsa.gob.pe/hisminsa',
+  'SIHCE': 'https://sihce.minsa.gob.pe/',
+  'SUSALUD': 'https://app8.susalud.gob.pe:8380/',
+  'FICHAS FAMILIARES': 'https://fichasfamiliares.minsa.gob.pe/',
+  'REFCON': 'https://refcon.minsa.gob.pe/refconv02/'
+};
+const MOTIVO_2027 = 'Habilitar para el año 2027';
+const RESPUESTA_2027 = (sistema) => `Su usuario ha sido habilitado para el año 2027. Ingrese al sistema hoy mismo para activarlo.${ENLACES[sistema] ? `\n\nEnlace: ${ENLACES[sistema]}` : ''}\n\nSi tiene algún inconveniente para ingresar, responda a este mensaje.`;
+
 const RESPUESTA_GENERAL = 'Estimado usuario, hemos atendido su solicitud. Por favor, contáctenos si tiene alguna duda adicional.';

@@ -77,6 +77,10 @@ form.addEventListener('submit', async (e) => {
     const r = await llamar('nuevoTicket', d);
     $('listo-ticket').textContent = r.ticket;
     $('listo-correo').textContent = r.correoEnviado ? 'También se lo enviamos por correo. Ahí mismo recibirá la respuesta.' : 'Anote este número: no pudimos enviarle el correo de confirmación.';
+    const enlace = ENLACES[d.sistema];
+    $('listo-2027').hidden = d.motivo !== MOTIVO_2027;
+    $('listo-2027').replaceChildren(el('strong', { textContent: 'Importante: ' }), 'cuando le avisemos que su usuario está habilitado, ingrese ese mismo día para activarlo. ',
+      ...(enlace ? [el('a', { href: enlace, target: '_blank', rel: 'noopener', textContent: `Ingresar a ${d.sistema}` })] : []));
     form.hidden = true; $('listo').hidden = false; scrollTo(0, 0);
   } catch (x) { error('form-error', x.message); }
   $('enviar').disabled = $('limpiar').disabled = false; $('enviar').textContent = 'Enviar solicitud'; $('enviar').classList.remove('cargando');
@@ -184,7 +188,7 @@ function pintarDetalle() {
   let pie;
   if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }));
   else {
-    const area = el('textarea', { rows: 10, required: true, maxLength: 5000, value: (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
+    const area = el('textarea', { rows: 10, required: true, maxLength: 5000, value: t.motivo === MOTIVO_2027 ? RESPUESTA_2027(t.sistema) : (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
     const correo = el('button', { type: 'button', className: 'btn', textContent: 'Enviar por correo' });
     const wa = el('button', { type: 'button', className: 'btn claro', textContent: 'Enviar y abrir WhatsApp' });
     correo.addEventListener('click', () => responder(t, area, [correo, wa], false));
