@@ -7,9 +7,9 @@
  *   SPREADSHEET_ID    ID de la hoja de Google
  *   GOOGLE_CLIENT_ID  ID de cliente OAuth (el mismo que en config.js)
  *   ADMIN_EMAILS      cuentas que pueden entrar, separadas por comas
- *   EMAIL_SOPORTE     correo que recibe los avisos
+ *   EMAIL_SOPORTE     correo al que llegan las contestaciones de los usuarios
  */
-const VERSION = '2026-12-22 mensajes'; // se ve al abrir la dirección del script
+const VERSION = '2026-12-22 dos correos'; // se ve al abrir la dirección del script
 const HOJA = 'DataSoporteSistemas';
 const HOJA_PAPELERA = 'Papelera'; // se crea sola al eliminar el primer ticket
 const ZONA = 'America/Lima';
@@ -164,11 +164,9 @@ function nuevoTicket_(d) {
   cache.put(clave, String(envios + 1), 3600);
 
   // El ticket ya quedó guardado: un fallo de correo no debe perderlo.
-  const correos = {
-    soporte: intentarCorreo_(function () { correoSoporte_(s, ticket); }),
-    usuario: intentarCorreo_(function () { correoRecibido_(s, ticket); })
-  };
-  return { status: 'success', ticket: ticket, correoEnviado: correos.usuario };
+  // Al responsable no se le avisa por correo: cada ticket gasta solo dos (registro y respuesta).
+  const enviado = intentarCorreo_(function () { correoRecibido_(s, ticket); });
+  return { status: 'success', ticket: ticket, correoEnviado: enviado };
 }
 
 function obtenerTickets_() {
@@ -335,17 +333,6 @@ function filas_(pares) {
   return pares.filter(function (p) { return p[1]; }).map(function (p) {
     return '<p style="margin:6px 0"><strong>' + p[0] + ':</strong> ' + esc_(p[1]) + '</p>';
   }).join('');
-}
-
-function correoSoporte_(s, ticket) {
-  MailApp.sendEmail({
-    to: propiedad_('EMAIL_SOPORTE'), name: 'Sistema de Soporte RSPI', replyTo: s.correo,
-    subject: 'Nueva solicitud de soporte - ' + ticket,
-    htmlBody: plantilla_('Nueva solicitud ' + ticket, filas_([
-      ['Sistema', s.sistema], ['Motivo', s.motivo], ['Descripción', s.descripcion], ['Nombre', s.nombre], ['DNI', s.dni],
-      ['Profesión', s.profesion], ['MicroRed', s.microred], ['Establecimiento', s.establecimiento],
-      ['WhatsApp', s.whatsapp], ['Correo', s.correo]]))
-  });
 }
 
 function correoRecibido_(s, ticket) {
