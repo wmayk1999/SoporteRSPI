@@ -31,7 +31,10 @@ function condicionales() {
   const profesion = campo.profesion.value;
   $('campo-colegio').hidden = !profesion || ES_TECNICO(profesion);
   if ($('campo-colegio').hidden) campo.nroColegio.value = '';
-  condicional('campo-otro', 'otroMotivo', campo.motivo.value === 'Otro');
+  const conDetalle = MOTIVOS_CON_DETALLE.includes(campo.motivo.value);
+  campo.descripcionDetallada.required = conDetalle;
+  $('detalle-opcional').textContent = conDetalle ? '' : '(opcional)';
+  if (!conDetalle) marcar(campo.descripcionDetallada);
   condicional('campo-nacimiento', 'fechaNacimiento', campo.sistema.value === 'SUSALUD');
   condicional('campo-fin', 'finContrato', !!campo.modalidadContrato.value && !SIN_FIN_CONTRATO.includes(campo.modalidadContrato.value));
 }
@@ -47,7 +50,7 @@ function revisar() {
   if (!malo) return true;
   const etiqueta = (malo.closest('label').querySelector('span') || malo.closest('label').firstChild).textContent.trim();
   const invalido = malo.value.trim() && malo.dataset.error;
-  marcar(malo, invalido || ({ 'select-one': 'Elija una opción', date: 'Elija la fecha' }[malo.type] || 'Complete este campo'));
+  marcar(malo, invalido || ({ 'select-one': 'Elija una opción', date: 'Elija la fecha', textarea: 'Explique el detalle de su solicitud' }[malo.type] || 'Complete este campo'));
   error('form-error', invalido || `Falta completar «${etiqueta}».`);
   malo.focus({ preventScroll: true });
   malo.closest('label').scrollIntoView({ block: 'center' });
@@ -70,8 +73,6 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!revisar()) return;
   const d = Object.fromEntries(new FormData(form));
-  if (d.motivo === 'Otro') d.descripcionDetallada = [`Motivo: ${d.otroMotivo.trim()}`, d.descripcionDetallada.trim()].filter(Boolean).join('\n');
-  delete d.otroMotivo;
   $('enviar').disabled = $('limpiar').disabled = true; $('enviar').textContent = 'Enviando…'; $('enviar').classList.add('cargando'); error('form-error');
   try {
     const r = await llamar('nuevoTicket', d);

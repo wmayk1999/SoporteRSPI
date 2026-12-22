@@ -6,7 +6,7 @@
 <title>Soporte técnico · Red de Salud Puerto Inca</title>
 <link rel="icon" href="img/LogoRed.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilos.css?v=6">
+<link rel="stylesheet" href="estilos.css?v=7">
 </head>
 <body>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
@@ -26,7 +26,6 @@
           <div class="campos">
             <label>Sistema<select name="sistema" required></select></label>
             <label>Motivo<select name="motivo" required></select></label>
-            <label id="campo-otro" class="ancho" hidden>Explique el motivo<input name="otroMotivo" maxlength="180"></label>
             <label>MicroRed<select name="microred" required></select></label>
             <label>Establecimiento<select name="establecimiento" required></select></label>
           </div>
@@ -47,7 +46,7 @@
     </fieldset>
     <fieldset class="tarjeta">
       <legend>3. Detalle</legend>
-          <label><span>Descripción <i>(opcional)</i></span><textarea name="descripcionDetallada" rows="5" maxlength="1800" placeholder="Escriba el mensaje de error o cualquier detalle que ayude a resolverlo"></textarea></label>
+          <label><span>Descripción <i id="detalle-opcional">(opcional)</i></span><textarea name="descripcionDetallada" rows="5" maxlength="1800" placeholder="Escriba el mensaje de error o cualquier detalle que ayude a resolverlo"></textarea></label>
     </fieldset>
     <div class="trampa" aria-hidden="true"><label>No llenar<input name="sitioWeb" tabindex="-1" autocomplete="off"></label></div>
     <p id="form-error" class="error" role="alert" hidden></p>
@@ -104,8 +103,8 @@
   </main>
 </div>
 
-<script src="config.js?v=6"></script>
-<script src="datos.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="datos.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
