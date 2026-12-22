@@ -136,3 +136,36 @@ tbody td:nth-child(4){grid-column:2;grid-row:1}
 .abrir{min-height:28px}
 #detalle{flex-basis:100%}
 }
+.visto circle{fill:#e1f3e8}
+.visto path{fill:none;stroke:#17603a;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.cargando::before{content:"";width:18px;height:18px;margin-right:10px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%}
+
+/* Animaciones: solo transform y opacity, para que sean ligeras en el celular. */
+@media(prefers-reduced-motion:no-preference){
+.btn,input,select,textarea,tbody tr{transition:background-color .18s,border-color .18s,box-shadow .18s,transform .12s}
+.btn:active,.abrir:active{transform:scale(.97)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 5px #0b5cad22}
+.formulario>div:first-child,fieldset,.fin,.entrar .tarjeta,.cifras .tarjeta,.graficos .tarjeta{animation:subir .45s cubic-bezier(.2,.7,.3,1) backwards}
+fieldset:nth-of-type(1),.cifras .tarjeta:nth-child(2),.graficos .tarjeta:nth-child(1){animation-delay:.07s}
+fieldset:nth-of-type(2),.cifras .tarjeta:nth-child(3),.graficos .tarjeta:nth-child(2){animation-delay:.14s}
+fieldset:nth-of-type(3),.fin,.graficos .tarjeta:nth-child(n+3){animation-delay:.21s}
+.campos>label[id]{animation:subir .3s ease-out backwards}
+label .error{animation:sacudir .35s}
+#listo{animation:subir .4s ease-out backwards}
+.visto circle{transform-origin:center;animation:crecer .45s cubic-bezier(.3,1.5,.5,1) backwards}
+.visto path{animation:trazar .4s .35s ease-out backwards}
+.ticket{animation:subir .4s .3s ease-out backwards}
+.barra>div span{transform-origin:left;animation:ancho .7s .25s cubic-bezier(.2,.7,.3,1) backwards}
+.meses span{transform-origin:bottom;animation:alto .7s .25s cubic-bezier(.2,.7,.3,1) backwards}
+#detalle>*{animation:subir .28s ease-out backwards}
+#aviso{animation:aparecer .25s ease-out backwards}
+.cargando::before{animation:girar .8s linear infinite}
+}
+@keyframes subir{from{opacity:0;transform:translateY(14px)}}
+@keyframes aparecer{from{opacity:0}}
+@keyframes crecer{from{transform:scale(0)}}
+@keyframes ancho{from{transform:scaleX(0)}}
+@keyframes alto{from{transform:scaleY(0)}}
+@keyframes trazar{from{stroke-dashoffset:1}}
+@keyframes girar{to{transform:rotate(1turn)}}
+@keyframes sacudir{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}

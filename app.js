@@ -72,14 +72,14 @@ form.addEventListener('submit', async (e) => {
   const d = Object.fromEntries(new FormData(form));
   if (d.motivo === 'Otro') d.descripcionDetallada = [`Motivo: ${d.otroMotivo.trim()}`, d.descripcionDetallada.trim()].filter(Boolean).join('\n');
   delete d.otroMotivo;
-  $('enviar').disabled = $('limpiar').disabled = true; $('enviar').textContent = 'Enviando…'; error('form-error');
+  $('enviar').disabled = $('limpiar').disabled = true; $('enviar').textContent = 'Enviando…'; $('enviar').classList.add('cargando'); error('form-error');
   try {
     const r = await llamar('nuevoTicket', d);
     $('listo-ticket').textContent = r.ticket;
     $('listo-correo').textContent = r.correoEnviado ? 'También se lo enviamos por correo. Ahí mismo recibirá la respuesta.' : 'Anote este número: no pudimos enviarle el correo de confirmación.';
     form.hidden = true; $('listo').hidden = false; scrollTo(0, 0);
   } catch (x) { error('form-error', x.message); }
-  $('enviar').disabled = $('limpiar').disabled = false; $('enviar').textContent = 'Enviar solicitud';
+  $('enviar').disabled = $('limpiar').disabled = false; $('enviar').textContent = 'Enviar solicitud'; $('enviar').classList.remove('cargando');
 });
 
 /* ---------- Sesión ---------- */
@@ -200,6 +200,7 @@ async function responder(t, area, botones, conWhatsapp) {
   // La ventana se abre dentro del clic; después del envío, el navegador la bloquearía.
   const ventana = conWhatsapp ? window.open('', '_blank') : null;
   botones.forEach((b) => { b.disabled = true; });
+  botones[conWhatsapp ? 1 : 0].classList.add('cargando');
   try {
     const r = await llamarPanel('responderTicket', { ticket: t.ticket, respuesta });
     t.estado = 'Atendido'; t.respuesta = respuesta;
@@ -214,7 +215,7 @@ async function responder(t, area, botones, conWhatsapp) {
     if (ventana) ventana.close();
     avisar(x.message);
     if (x.code === 'YA_ATENDIDO') cargar();
-    botones.forEach((b) => { b.disabled = false; });
+    botones.forEach((b) => { b.disabled = false; b.classList.remove('cargando'); });
   }
 }
 
