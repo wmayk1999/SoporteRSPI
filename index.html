@@ -6,7 +6,7 @@
 <title>Soporte técnico · Red de Salud Puerto Inca</title>
 <link rel="icon" href="img/LogoRed.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilos.css?v=10">
+<link rel="stylesheet" href="estilos.css?v=11">
 </head>
 <body>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
@@ -20,6 +20,12 @@
 
 <main id="vista-formulario" class="formulario">
   <div><h1>Solicitar soporte técnico</h1><p>Para personal de las IPRESS: HIS MINSA, SIHCE, SUSALUD, Fichas Familiares y REFCON. No necesita cuenta.</p></div>
+  <section id="repetido" class="tarjeta repetido" role="alert" tabindex="-1" hidden>
+    <h2>Ya tiene una solicitud igual en espera</h2>
+    <p>Hoy ya se registró una solicitud con este DNI para el mismo sistema y motivo. <strong>Espere la respuesta</strong> antes de enviar otra.</p>
+    <p>La respuesta llegará al correo que registró. Si después el problema continúa, podrá enviar una nueva.</p>
+    <p>¿Se equivocó en algún dato? Comuníquese con el área de Estadística e Informática para que la corrija.</p>
+  </section>
   <form id="form" novalidate>
     <fieldset class="tarjeta">
       <legend>1. Su solicitud</legend>
@@ -87,7 +93,7 @@
   </main>
   <main id="tickets" class="tickets" hidden>
     <section aria-label="Lista de tickets">
-      <h1>Tickets</h1>
+      <div class="cabeza"><h1>Tickets</h1><a id="ir-papelera" class="btn claro" href="#papelera" hidden>Papelera</a></div>
       <div class="filtros">
         <label>Estado<select id="f-estado"><option value="Pendiente">Pendientes</option><option value="Atendido">Atendidos</option><option value="">Todos</option></select></label>
         <label>Sistema<select id="f-sistema"><option value="">Todos</option></select></label>
@@ -101,10 +107,24 @@
     </section>
     <aside id="detalle" class="tarjeta" aria-label="Detalle del ticket" tabindex="-1"></aside>
   </main>
+  <main id="papelera" class="dashboard" hidden>
+    <div class="cabeza"><h1>Papelera</h1><a class="btn claro" href="#tickets">Volver a los tickets</a></div>
+    <p class="suave">Estos tickets no cuentan en el dashboard. Se guardan en la pestaña «Papelera» de su hoja de Google.</p>
+    <p id="estado-papelera" role="status"></p>
+    <div id="eliminados" class="eliminados"></div>
+  </main>
+  <dialog id="confirmar" aria-labelledby="confirmar-titulo">
+    <h2 id="confirmar-titulo">¿Eliminar este ticket?</h2>
+    <p id="confirmar-datos" class="texto"></p>
+    <p>Saldrá de la lista y del dashboard. Podrá recuperarlo cuando quiera desde la Papelera.</p>
+    <p class="suave">No se envía ningún correo al solicitante.</p>
+    <p id="confirmar-error" class="error" role="alert" hidden></p>
+    <div class="botones fin"><button type="button" id="confirmar-no" class="btn claro">Cancelar</button><button type="button" id="confirmar-si" class="btn rojo">Enviar a la papelera</button></div>
+  </dialog>
 </div>
 
-<script src="config.js?v=10"></script>
-<script src="datos.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="datos.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

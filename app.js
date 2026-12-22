@@ -59,7 +59,7 @@ function revisar() {
   malo.closest('label').scrollIntoView({ block: 'center' });
   return false;
 }
-function reiniciar() { form.reset(); [...campo].forEach((c) => { if (c.closest('label')) marcar(c); }); establecimientos(); condicionales(); error('form-error'); form.hidden = false; $('listo').hidden = true; }
+function reiniciar() { form.reset(); [...campo].forEach((c) => { if (c.closest('label')) marcar(c); }); establecimientos(); condicionales(); error('form-error'); $('repetido').hidden = true; form.hidden = false; $('listo').hidden = true; }
 
 llenar(campo.sistema, SISTEMAS, 'Seleccione');
 llenar(campo.motivo, MOTIVOS, 'Seleccione');
@@ -68,7 +68,7 @@ llenar(campo.profesion, PROFESIONES, 'Seleccione');
 llenar(campo.modalidadContrato, MODALIDADES, 'Seleccione');
 reiniciar();
 campo.microred.addEventListener('change', establecimientos);
-form.addEventListener('change', condicionales);
+form.addEventListener('change', () => { condicionales(); $('repetido').hidden = true; });
 // Al pegar o autocompletar, el número puede traer espacios o el +51.
 function soloDigitos(c) {
   let v = c.value.replace(/\D/g, '');
@@ -94,7 +94,10 @@ form.addEventListener('submit', async (e) => {
     $('listo-2027').replaceChildren(el('strong', { textContent: 'Importante: ' }), 'cuando le avisemos que su usuario está habilitado, ingrese ese mismo día para activarlo. ',
       ...(enlace ? [el('a', { href: enlace, target: '_blank', rel: 'noopener', textContent: `Ingresar a ${d.sistema}` })] : []));
     form.hidden = true; $('listo').hidden = false; scrollTo(0, 0);
-  } catch (x) { error('form-error', x.message); }
+  } catch (x) {
+    error('form-error', x.message);
+    if (x.code === 'REPETIDO') { $('repetido').hidden = false; $('repetido').focus({ preventScroll: true }); $('repetido').scrollIntoView({ block: 'center' }); }
+  }
   $('enviar').disabled = $('limpiar').disabled = false; $('enviar').textContent = 'Enviar solicitud'; $('enviar').classList.remove('cargando');
 });
 
@@ -124,7 +127,8 @@ function cerrar(mensaje) {
   sesion = null; tickets = null; actual = null;
   sessionStorage.removeItem('sesion');
   $('tickets').classList.remove('abierto');
-  $('items').replaceChildren(); $('detalle').replaceChildren(); $('cifras').replaceChildren(); $('graficos').replaceChildren();
+  if ($('confirmar').open) $('confirmar').close();
+  $('eliminados').replaceChildren(); $('items').replaceChildren(); $('detalle').replaceChildren(); $('cifras').replaceChildren(); $('graficos').replaceChildren();
   location.hash = mensaje ? 'entrar' : '';
   mostrar();
   if (mensaje) error('entrar-error', mensaje);
@@ -135,7 +139,8 @@ async function llamarPanel(action, datos) {
 }
 
 /* ---------- Panel ---------- */
-let tickets = null, actual = null, limite = POR_PAGINA, cargando = false, ultimaCarga = 0;
+let tickets = null, actual = null, limite = POR_PAGINA, cargando = false, ultimaCarga = 0, conPapelera = false;
+const quitados = new Map(); // ticket: hora en que se eliminó aquí
 const CADA = 30 * 60000; // el panel se actualiza solo cada 30 minutos
 
 // La hoja guarda "21/12/2026, 3:27:17 p. m."
@@ -160,7 +165,8 @@ async function cargar(sola) {
     if (!sesion) throw new ErrorServicio('Sesión cerrada', 'CERRADA');
     // Se conserva el mismo objeto de cada ticket: la respuesta que se está escribiendo depende de él.
     const previos = new Map((tickets || []).map((t) => [t.ticket, t]));
-    tickets = r.tickets.map((t) => {
+    conPapelera = !!r.papelera; $('ir-papelera').hidden = !conPapelera;
+    tickets = r.tickets.filter((t) => !(quitados.get(t.ticket) > inicio)).map((t) => {
       const previo = previos.get(t.ticket) || {};
       return previo.respondido > inicio ? previo : Object.assign(previo, t, { cuando: aFecha(t.fecha) });
     }).sort((a, b) => (b.cuando || 0) - (a.cuando || 0));
@@ -250,6 +256,50 @@ function pintarDetalle() {
   volver.addEventListener('click', () => history.back());
   $('detalle').replaceChildren(volver, el('div', { className: 'cabeza' }, el('h2', { textContent: t.ticket }), chip(t.estado)),
     el('p', {}, el('strong', { textContent: MOTIVO[t.motivo] || t.motivo }), el('br'), el('span', { className: 'suave', textContent: t.fecha })), ficha, pie);
+  if (!conPapelera) return;
+  const quitar = el('button', { type: 'button', className: 'btn claro rojo', textContent: 'Eliminar ticket' });
+  quitar.addEventListener('click', () => { if ($('detalle').querySelector('.cargando')) return; error('confirmar-error'); $('confirmar-datos').replaceChildren(el('strong', { textContent: t.ticket }), `\n${t.nombre} · ${MOTIVO[t.motivo] || t.motivo} · ${t.sistema}`); $('confirmar').showModal(); });
+  $('detalle').append(el('div', { className: 'quitar' }, quitar));
+}
+async function eliminar() {
+  const t = actual, si = $('confirmar-si');
+  si.disabled = $('confirmar-no').disabled = true; si.classList.add('cargando'); error('confirmar-error');
+  try {
+    await llamarPanel('eliminarTicket', { ticket: t.ticket });
+    quitados.set(t.ticket, Date.now());
+    tickets = tickets.filter((x) => x.ticket !== t.ticket); actual = null;
+    $('confirmar').close();
+    if ($('tickets').classList.contains('abierto')) history.back();
+    pintarLista(); pintarDetalle(); pintarResumen();
+    avisar(`Ticket ${t.ticket} enviado a la papelera`);
+  } catch (x) { error('confirmar-error', x.message); }
+  si.disabled = $('confirmar-no').disabled = false; si.classList.remove('cargando');
+}
+$('confirmar-si').addEventListener('click', eliminar);
+$('confirmar-no').addEventListener('click', () => $('confirmar').close());
+$('confirmar').addEventListener('cancel', (e) => { if ($('confirmar-si').disabled) e.preventDefault(); });
+
+async function cargarPapelera() {
+  $('eliminados').replaceChildren(); $('estado-papelera').textContent = 'Cargando la papelera…';
+  try {
+    const lista = (await llamarPanel('getPapelera')).tickets.sort((a, b) => (aFecha(b.eliminado) || 0) - (aFecha(a.eliminado) || 0));
+    $('estado-papelera').textContent = lista.length ? '' : 'La papelera está vacía.';
+    $('eliminados').replaceChildren(...lista.map((t) => {
+      const boton = el('button', { type: 'button', className: 'btn claro', textContent: 'Restaurar' });
+      const fila = el('div', { className: 'tarjeta' }, el('div', {}, el('strong', { textContent: t.ticket }), el('small', { textContent: t.fecha })), el('div', { textContent: t.nombre }),
+        el('div', {}, MOTIVO[t.motivo] || t.motivo, el('small', { textContent: t.sistema })), el('div', {}, el('small', { textContent: 'Eliminado' }), t.eliminado), boton);
+      boton.addEventListener('click', async () => {
+        boton.disabled = true; boton.classList.add('cargando');
+        try {
+          await llamarPanel('restaurarTicket', { ticket: t.ticket });
+          quitados.delete(t.ticket); fila.remove(); avisar(`Ticket ${t.ticket} restaurado`);
+          if (!$('eliminados').children.length) $('estado-papelera').textContent = 'La papelera está vacía.';
+          cargar();
+        } catch (x) { avisar(x.message); boton.disabled = false; boton.classList.remove('cargando'); }
+      });
+      return fila;
+    }));
+  } catch (x) { $('estado-papelera').textContent = x.message; }
 }
 async function responder(t, area, botones, conWhatsapp) {
   const respuesta = area.value.trim();
@@ -317,23 +367,25 @@ function pintarResumen() {
 /* ---------- Navegación ---------- */
 function mostrar() {
   let vista = location.hash.slice(1);
-  if ((vista === 'tickets' || vista === 'dashboard') && !sesion) vista = 'entrar';
+  const delPanel = ['tickets', 'dashboard', 'papelera'];
+  if (delPanel.includes(vista) && !sesion) vista = 'entrar';
   else if (vista === 'entrar' && sesion) vista = 'dashboard';
-  const panel = vista === 'tickets' || vista === 'dashboard';
+  const panel = delPanel.includes(vista);
   $('vista-formulario').hidden = panel || vista === 'entrar';
   $('vista-entrar').hidden = vista !== 'entrar';
   $('vista-panel').hidden = !panel;
   $('ir-entrar').hidden = panel || vista === 'entrar'; $('ir-formulario').hidden = vista !== 'entrar'; $('salir').hidden = !panel;
   if (vista === 'entrar') prepararGoogle();
   if (!panel) return;
-  $('tickets').hidden = vista !== 'tickets'; $('dashboard').hidden = vista !== 'dashboard';
-  document.querySelectorAll('[data-seccion]').forEach((a) => { if (a.dataset.seccion === vista) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $('tickets').hidden = vista !== 'tickets'; $('dashboard').hidden = vista !== 'dashboard'; $('papelera').hidden = vista !== 'papelera';
+  document.querySelectorAll('[data-seccion]').forEach((a) => { if (a.dataset.seccion === (vista === 'papelera' ? 'tickets' : vista)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!tickets) cargar();
+  if (vista === 'papelera') cargarPapelera();
 }
 ['buscar', 'f-estado', 'f-sistema', 'f-desde', 'f-hasta'].forEach((id) => $(id).addEventListener('input', () => { limite = POR_PAGINA; pintarLista(); }));
 $('ver-pendientes').addEventListener('click', () => { $('f-estado').value = 'Pendiente'; $('f-sistema').value = $('f-desde').value = $('f-hasta').value = $('buscar').value = ''; pintarLista(); });
 $('mas').addEventListener('click', () => { limite += POR_PAGINA; pintarLista(); });
-$('actualizar').addEventListener('click', () => { revisarVersion(); cargar(); });
+$('actualizar').addEventListener('click', () => { revisarVersion(); cargar(); if (!$('papelera').hidden) cargarPapelera(); });
 $('salir').addEventListener('click', () => { const s = sesion; cerrar(); llamar('logout', { sesion: s }).catch(() => {}); });
 /* ---------- Versión nueva ---------- */
 // Si se publicó otra versión, recarga sola la página, salvo que se pierda algo escrito o el número de ticket.

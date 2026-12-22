@@ -9,7 +9,9 @@
  *   ADMIN_EMAILS      cuentas que pueden entrar, separadas por comas
  *   EMAIL_SOPORTE     correo que recibe los avisos
  */
+const VERSION = '2026-12-22 papelera'; // se ve al abrir la dirección del script
 const HOJA = 'DataSoporteSistemas';
+const HOJA_PAPELERA = 'Papelera'; // se crea sola al eliminar el primer ticket
 const ZONA = 'America/Lima';
 const COLUMNAS = 18;
 const COL_TICKET = 16;
@@ -28,7 +30,7 @@ const ENLACES = {
 };
 
 function doGet() {
-  return json_({ status: 'success', message: 'Servicio de soporte activo' });
+  return json_({ status: 'success', message: 'Servicio de soporte activo', version: VERSION });
 }
 
 function doPost(e) {
@@ -42,6 +44,9 @@ function doPost(e) {
       case 'logout': return json_(logout_(datos));
       case 'getTickets': exigirSesion_(datos); return json_(obtenerTickets_());
       case 'responderTicket': exigirSesion_(datos); return json_(responderTicket_(datos));
+      case 'eliminarTicket': exigirSesion_(datos); return json_(eliminarTicket_(datos));
+      case 'getPapelera': exigirSesion_(datos); return json_(obtenerPapelera_());
+      case 'restaurarTicket': exigirSesion_(datos); return json_(restaurarTicket_(datos));
       default: throw new ErrorUsuario_('Acción no reconocida');
     }
   } catch (error) {
@@ -142,10 +147,10 @@ function nuevoTicket_(d) {
 
   const ticket = conBloqueo_(function () {
     const hoja = hoja_();
+    // El aviso no dice nada del ticket anterior: cualquiera puede escribir un DNI ajeno.
+    if (hayIgualPendienteHoy_(hoja, s)) throw new ErrorUsuario_('Hoy ya se registró una solicitud con este DNI para el mismo sistema y motivo. Espere la respuesta antes de enviar otra.', 'REPETIDO');
     const numero = numeroTicket_(hoja);
-    const fila = hoja.getLastRow() + 1;
-    if (fila > hoja.getMaxRows()) hoja.insertRowsAfter(hoja.getMaxRows(), 1);
-    const rango = hoja.getRange(fila, 1, 1, COLUMNAS);
+    const rango = hoja.getRange(filaNueva_(hoja), 1, 1, COLUMNAS);
     // Como texto: conserva los ceros del DNI y evita que un dato se ejecute como fórmula.
     rango.setNumberFormat('@');
     rango.setValues([[
@@ -169,9 +174,9 @@ function nuevoTicket_(d) {
 function obtenerTickets_() {
   const hoja = hoja_();
   const n = hoja.getLastRow() - 1;
-  if (n < 1) return { status: 'success', tickets: [] };
+  if (n < 1) return { status: 'success', tickets: [], papelera: true };
   const tickets = hoja.getRange(2, 1, n, COLUMNAS).getValues().map(aTicket_).filter(function (t) { return t.ticket; });
-  return { status: 'success', tickets: tickets };
+  return { status: 'success', tickets: tickets, papelera: true };
 }
 
 function responderTicket_(d) {
@@ -181,22 +186,112 @@ function responderTicket_(d) {
 
   return conBloqueo_(function () {
     const hoja = hoja_();
-    const n = hoja.getLastRow() - 1;
-    const numeros = n < 1 ? [] : hoja.getRange(2, COL_TICKET, n, 1).getValues();
-    const i = numeros.findIndex(function (f) { return String(f[0]).trim() === numero; });
-    if (i === -1) throw new ErrorUsuario_('No se encontró el ticket');
+    const fila = filaDe_(hoja, numero);
+    if (!fila) throw new ErrorUsuario_('No se encontró el ticket');
 
     // Los datos del solicitante salen de la hoja, no del navegador.
-    const t = aTicket_(hoja.getRange(i + 2, 1, 1, COLUMNAS).getValues()[0]);
+    const t = aTicket_(hoja.getRange(fila, 1, 1, COLUMNAS).getValues()[0]);
     if (t.estado === 'Atendido') throw new ErrorUsuario_('Este ticket ya fue atendido', 'YA_ATENDIDO');
 
-    const rango = hoja.getRange(i + 2, COL_ESTADO, 1, 2);
+    const rango = hoja.getRange(fila, COL_ESTADO, 1, 2);
     rango.setNumberFormat('@');
     rango.setValues([['Atendido', respuesta]]);
     SpreadsheetApp.flush();
     const enviado = intentarCorreo_(function () { correoRespuesta_(t, respuesta); });
     return { status: 'success', ticket: numero, correoEnviado: enviado };
   });
+}
+
+/** El día sale del número (TK-aaaammdd-0000), que tiene el mismo formato en los tickets antiguos. */
+function hayIgualPendienteHoy_(hoja, s) {
+  const n = hoja.getLastRow() - 1;
+  if (n < 1) return false;
+  const hoy = 'TK-' + Utilities.formatDate(new Date(), ZONA, 'yyyyMMdd') + '-';
+  return hoja.getRange(2, 1, n, COLUMNAS).getValues().some(function (f) {
+    if (String(f[COL_TICKET - 1]).trim().indexOf(hoy) !== 0) return false;
+    const t = aTicket_(f);
+    return t.estado === 'Pendiente' && t.dni === s.dni && t.sistema === s.sistema && t.motivo === s.motivo;
+  });
+}
+
+/* ---------- Papelera ---------- */
+
+function eliminarTicket_(d) {
+  const numero = texto_(d.ticket, 40);
+  return conBloqueo_(function () {
+    const hoja = hoja_();
+    const fila = numero && filaDe_(hoja, numero);
+    if (!fila) throw new ErrorUsuario_('No se encontró el ticket', 'NO_EXISTE');
+    const papelera = papelera_(true);
+    mover_(hoja, fila, papelera, numero, function (destino) {
+      const celda = papelera.getRange(destino, COLUMNAS + 1);
+      celda.setNumberFormat('@');
+      celda.setValue(new Date().toLocaleString('es-PE', { timeZone: ZONA }));
+    });
+    return { status: 'success', ticket: numero };
+  });
+}
+
+function restaurarTicket_(d) {
+  const numero = texto_(d.ticket, 40);
+  return conBloqueo_(function () {
+    const papelera = papelera_(false);
+    const fila = numero && papelera && filaDe_(papelera, numero);
+    if (!fila) throw new ErrorUsuario_('El ticket no está en la papelera', 'NO_EXISTE');
+    mover_(papelera, fila, hoja_(), numero);
+    return { status: 'success', ticket: numero };
+  });
+}
+
+function obtenerPapelera_() {
+  const papelera = papelera_(false);
+  const n = papelera ? papelera.getLastRow() - 1 : 0;
+  if (n < 1) return { status: 'success', tickets: [] };
+  const tickets = papelera.getRange(2, 1, n, COLUMNAS + 1).getValues().map(function (f) {
+    const t = aTicket_(f);
+    t.eliminado = String(f[COLUMNAS]);
+    return t;
+  }).filter(function (t) { return t.ticket; });
+  return { status: 'success', tickets: tickets };
+}
+
+/** Copia y guarda antes de borrar: si algo falla a la mitad, el ticket queda repetido, nunca perdido. */
+function mover_(origen, fila, destino, numero, alCopiar) {
+  let nueva = filaDe_(destino, numero);
+  if (!nueva) {
+    nueva = filaNueva_(destino);
+    origen.getRange(fila, 1, 1, COLUMNAS).copyTo(destino.getRange(nueva, 1, 1, COLUMNAS));
+  }
+  if (alCopiar) alCopiar(nueva);
+  SpreadsheetApp.flush();
+  if (filaDe_(destino, numero) !== nueva) throw new Error('No se pudo copiar el ticket ' + numero);
+  origen.deleteRow(fila);
+  SpreadsheetApp.flush();
+}
+
+function papelera_(crear) {
+  const libro = SpreadsheetApp.openById(propiedad_('SPREADSHEET_ID'));
+  let hoja = libro.getSheetByName(HOJA_PAPELERA);
+  if (!hoja && crear) {
+    hoja = libro.insertSheet(HOJA_PAPELERA, libro.getSheets().length);
+    hoja.getRange(1, 1, 1, COLUMNAS + 1).setValues([['Sistema', 'MicroRed', 'Establecimiento', 'DNI', 'Nombre', 'Nacimiento', 'Correo', 'WhatsApp',
+      'Profesión', 'N° colegio', 'Modalidad', 'Fin de contrato', 'Motivo', 'Descripción', 'Fecha', 'Ticket', 'Estado', 'Respuesta', 'Eliminado el']]);
+  }
+  return hoja;
+}
+
+/** Número de fila del ticket, o 0 si no está. */
+function filaDe_(hoja, numero) {
+  const n = hoja.getLastRow() - 1;
+  if (n < 1) return 0;
+  const i = hoja.getRange(2, COL_TICKET, n, 1).getValues().findIndex(function (f) { return String(f[0]).trim() === numero; });
+  return i === -1 ? 0 : i + 2;
+}
+
+function filaNueva_(hoja) {
+  const fila = hoja.getLastRow() + 1;
+  if (fila > hoja.getMaxRows()) hoja.insertRowsAfter(hoja.getMaxRows(), 1);
+  return fila;
 }
 
 function aTicket_(f) {
@@ -213,12 +308,11 @@ function aTicket_(f) {
 }
 
 function numeroTicket_(hoja) {
-  const n = hoja.getLastRow() - 1;
-  const usados = new Set(n < 1 ? [] : hoja.getRange(2, COL_TICKET, n, 1).getValues().map(function (f) { return String(f[0]); }));
+  const papelera = papelera_(false);
   const dia = Utilities.formatDate(new Date(), ZONA, 'yyyyMMdd');
   for (let k = 0; k < 200; k++) {
     const numero = 'TK-' + dia + '-' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-    if (!usados.has(numero)) return numero;
+    if (!filaDe_(hoja, numero) && !(papelera && filaDe_(papelera, numero))) return numero;
   }
   throw new Error('Sin números de ticket libres');
 }
