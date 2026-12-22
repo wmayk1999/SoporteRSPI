@@ -108,6 +108,6 @@ const ENLACES = {
   'REFCON': 'https://refcon.minsa.gob.pe/refconv02/'
 };
 const MOTIVO_2027 = 'Habilitar para el año 2027';
-const RESPUESTA_2027 = (sistema) => `Su usuario ha sido habilitado para el año 2027. Ingrese al sistema hoy mismo para activarlo.${ENLACES[sistema] ? `\n\nEnlace: ${ENLACES[sistema]}` : ''}\n\nSi tiene algún inconveniente para ingresar, responda a este mensaje.`;
+const RESPUESTA_2027 = (sistema) => `Su usuario ha sido habilitado para el año 2027. Ingrese al sistema hoy mismo para activarlo.${ENLACES[sistema] ? `\n\nEnlace: ${ENLACES[sistema]}` : ''}\n\nSi tiene algún inconveniente para ingresar, contacte con el administrador del sistema.`;
 
-const RESPUESTA_GENERAL = 'Estimado usuario, hemos atendido su solicitud. Por favor, contáctenos si tiene alguna duda adicional.';
+const RESPUESTA_GENERAL = 'Estimado usuario, hemos atendido su solicitud. Si tiene alguna duda, contacte con el administrador del sistema.';

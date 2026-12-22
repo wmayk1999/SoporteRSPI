@@ -9,7 +9,7 @@
  *   ADMIN_EMAILS      cuentas que pueden entrar, separadas por comas
  *   EMAIL_SOPORTE     correo que recibe los avisos
  */
-const VERSION = '2026-12-22 papelera'; // se ve al abrir la dirección del script
+const VERSION = '2026-12-22 mensajes'; // se ve al abrir la dirección del script
 const HOJA = 'DataSoporteSistemas';
 const HOJA_PAPELERA = 'Papelera'; // se crea sola al eliminar el primer ticket
 const ZONA = 'America/Lima';
@@ -355,7 +355,7 @@ function correoRecibido_(s, ticket) {
     htmlBody: plantilla_('Solicitud recibida', '<p>Estimado/a <strong>' + esc_(s.nombre) + '</strong>:</p>' +
       '<p>Registramos su solicitud. Su número de ticket es:</p><p style="font-size:24px;font-weight:bold;color:#17603f">' + ticket + '</p>' +
       filas_([['Sistema', s.sistema], ['Motivo', s.motivo], ['Establecimiento', s.establecimiento]]) +
-      '<p>Le responderemos a este correo.</p>' + aviso2027_(s))
+      '<p>Le enviaremos la respuesta a esta dirección de correo.</p>' + aviso2027_(s))
   });
 }
 
@@ -372,7 +372,7 @@ function correoRespuesta_(t, respuesta) {
     subject: 'Respuesta a su ticket ' + t.ticket,
     htmlBody: plantilla_('Respuesta a su ticket ' + t.ticket, '<p>Estimado/a <strong>' + esc_(t.nombre) + '</strong>:</p>' +
       '<div style="background:#eef3ee;padding:18px;border-radius:8px;white-space:pre-wrap">' + esc_(respuesta) + '</div>' +
-      '<p>Si tiene otra consulta, responda a este correo.</p>')
+      '<p>Si tiene otra consulta, contacte con el administrador del sistema.</p>')
   });
 }
 
