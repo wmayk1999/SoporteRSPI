@@ -189,7 +189,7 @@ function pintarDetalle() {
   let pie;
   if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }));
   else {
-    const area = el('textarea', { rows: 10, required: true, maxLength: 5000, value: t.motivo === MOTIVO_2027 ? RESPUESTA_2027(t.sistema) : (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
+    const area = el('textarea', { rows: 10, required: true, maxLength: 5000, defaultValue: t.motivo === MOTIVO_2027 ? RESPUESTA_2027(t.sistema) : (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
     const correo = el('button', { type: 'button', className: 'btn', textContent: 'Enviar por correo' });
     const wa = el('button', { type: 'button', className: 'btn claro', textContent: 'Enviar y abrir WhatsApp' });
     correo.addEventListener('click', () => responder(t, area, [correo, wa], false));
@@ -281,7 +281,29 @@ function mostrar() {
 ['buscar', 'f-estado', 'f-sistema', 'f-desde', 'f-hasta'].forEach((id) => $(id).addEventListener('input', () => { limite = POR_PAGINA; pintarLista(); }));
 $('ver-pendientes').addEventListener('click', () => { $('f-estado').value = 'Pendiente'; $('f-sistema').value = $('f-desde').value = $('f-hasta').value = $('buscar').value = ''; pintarLista(); });
 $('mas').addEventListener('click', () => { limite += POR_PAGINA; pintarLista(); });
-$('actualizar').addEventListener('click', cargar);
+$('actualizar').addEventListener('click', () => { revisarVersion(); cargar(); });
 $('salir').addEventListener('click', () => { const s = sesion; cerrar(); llamar('logout', { sesion: s }).catch(() => {}); });
+/* ---------- Versión nueva ---------- */
+// Si se publicó otra versión, recarga sola la página, salvo que se pierda algo escrito o el número de ticket.
+const VERSION = Number(new URL(document.querySelector('script[src^="app.js"]').src).searchParams.get('v'));
+function sePuedeRecargar() {
+  if (document.querySelector('.cargando') || !$('vista-entrar').hidden) return false; // enviando o iniciando sesión
+  if (!$('vista-panel').hidden) { const a = $('detalle').querySelector('textarea'); return !a || a.value === a.defaultValue; }
+  return $('listo').hidden && [...campo].every((c) => !c.closest('label') || !c.value.trim());
+}
+async function revisarVersion() {
+  try {
+    const html = await (await fetch(`index.html?t=${Date.now()}`, { cache: 'no-store' })).text();
+    const nueva = Number((/app\.js\?v=(\d+)/.exec(html) || [])[1]);
+    const [ultima, hora] = (sessionStorage.getItem('recarga') || '0,0').split(',').map(Number);
+    if (!(nueva > VERSION) || !sePuedeRecargar() || (ultima === nueva && Date.now() - hora < 120000)) return;
+    sessionStorage.setItem('recarga', `${nueva},${Date.now()}`);
+    location.reload();
+  } catch (e) { /* sin conexión: se intenta en la próxima revisión */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarVersion(); });
+setInterval(revisarVersion, 300000);
+revisarVersion();
+
 window.addEventListener('hashchange', mostrar);
 mostrar();
