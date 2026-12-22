@@ -1,0 +1,267 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const el = (tag, props, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter((h) => h != null)); return n; };
+const MOTIVO = Object.fromEntries(MOTIVOS);
+const POR_PAGINA = 50;
+
+class ErrorServicio extends Error { constructor(mensaje, code) { super(mensaje); this.code = code; } }
+
+// text/plain evita la consulta previa CORS, que Apps Script no responde.
+async function llamar(action, datos) {
+  let r;
+  try {
+    const resp = await fetch(CONFIG.SCRIPT_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...datos, action }) });
+    r = await resp.json();
+  } catch (e) { throw new ErrorServicio('No hay conexión con el servicio. Revise su internet e intente nuevamente.', 'RED'); }
+  if (r.status !== 'success') throw new ErrorServicio(r.message || 'No se pudo completar la operación', r.code);
+  return r;
+}
+
+let avisoId;
+function avisar(texto) { $('aviso').textContent = texto; $('aviso').hidden = false; clearTimeout(avisoId); avisoId = setTimeout(() => { $('aviso').hidden = true; }, 6000); }
+function error(id, texto) { $(id).textContent = texto || ''; $(id).hidden = !texto; }
+
+/* ---------- Formulario ---------- */
+const form = $('form'), campo = form.elements;
+
+function llenar(select, opciones, vacio) { select.replaceChildren(el('option', { value: '', textContent: vacio }), ...opciones.map(([v, t]) => el('option', { value: v, textContent: t }))); }
+function establecimientos() { const m = campo.microred.value; llenar(campo.establecimiento, (ESTABLECIMIENTOS[m] || []).map((x) => [x, x]), m ? 'Seleccione' : 'Primero elija la MicroRed'); }
+function condicional(id, nombre, visible) { $(id).hidden = !visible; campo[nombre].required = visible; if (!visible) campo[nombre].value = ''; }
+function condicionales() {
+  condicional('campo-otro', 'otroMotivo', campo.motivo.value === 'Otro');
+  condicional('campo-nacimiento', 'fechaNacimiento', campo.sistema.value === 'SUSALUD');
+  condicional('campo-fin', 'finContrato', !!campo.modalidadContrato.value && !SIN_FIN_CONTRATO.includes(campo.modalidadContrato.value));
+}
+function revisar() {
+  const malo = [...campo].find((c) => c.willValidate && (!c.checkValidity() || (c.required && !c.value.trim())));
+  if (!malo) return true;
+  const etiqueta = (malo.closest('label').querySelector('span') || malo.closest('label').firstChild).textContent.trim();
+  error('form-error', malo.value.trim() && malo.dataset.error ? malo.dataset.error : `Complete el campo «${etiqueta}».`);
+  malo.focus();
+  return false;
+}
+function reiniciar() { form.reset(); establecimientos(); condicionales(); error('form-error'); form.hidden = false; $('listo').hidden = true; }
+
+llenar(campo.sistema, SISTEMAS, 'Seleccione');
+llenar(campo.motivo, MOTIVOS, 'Seleccione');
+llenar(campo.microred, Object.keys(ESTABLECIMIENTOS).map((x) => [x, x]), 'Seleccione');
+llenar(campo.profesion, PROFESIONES, 'Seleccione');
+llenar(campo.modalidadContrato, MODALIDADES, 'Seleccione');
+reiniciar();
+campo.microred.addEventListener('change', establecimientos);
+form.addEventListener('change', condicionales);
+$('limpiar').addEventListener('click', reiniciar);
+$('otra').addEventListener('click', reiniciar);
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!revisar()) return;
+  const d = Object.fromEntries(new FormData(form));
+  if (d.motivo === 'Otro') d.descripcionDetallada = [`Motivo: ${d.otroMotivo.trim()}`, d.descripcionDetallada.trim()].filter(Boolean).join('\n');
+  delete d.otroMotivo;
+  $('enviar').disabled = $('limpiar').disabled = true; $('enviar').textContent = 'Enviando…'; error('form-error');
+  try {
+    const r = await llamar('nuevoTicket', d);
+    $('listo-ticket').textContent = r.ticket;
+    $('listo-correo').textContent = r.correoEnviado ? 'También se lo enviamos por correo. Ahí mismo recibirá la respuesta.' : 'Anote este número: no pudimos enviarle el correo de confirmación.';
+    form.hidden = true; $('listo').hidden = false; scrollTo(0, 0);
+  } catch (x) { error('form-error', x.message); }
+  $('enviar').disabled = $('limpiar').disabled = false; $('enviar').textContent = 'Enviar solicitud';
+});
+
+/* ---------- Sesión ---------- */
+let sesion = sessionStorage.getItem('sesion'), googleListo = false;
+
+function prepararGoogle() {
+  if (googleListo) return;
+  googleListo = true;
+  const s = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+  s.onload = () => {
+    google.accounts.id.initialize({ client_id: CONFIG.GOOGLE_CLIENT_ID, callback: entrar });
+    google.accounts.id.renderButton($('google'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: 300 });
+  };
+  s.onerror = () => { googleListo = false; error('entrar-error', 'No se pudo cargar el acceso de Google. Revise su internet y recargue la página.'); };
+  document.head.append(s);
+}
+async function entrar(respuesta) {
+  error('entrar-error');
+  try {
+    sesion = (await llamar('login', { idToken: respuesta.credential })).sesion;
+    sessionStorage.setItem('sesion', sesion);
+    location.hash = 'dashboard';
+  } catch (x) { error('entrar-error', x.message); }
+}
+function cerrar(mensaje) {
+  sesion = null; tickets = null; actual = null;
+  sessionStorage.removeItem('sesion');
+  $('items').replaceChildren(); $('detalle').replaceChildren(); $('cifras').replaceChildren(); $('graficos').replaceChildren();
+  location.hash = mensaje ? 'entrar' : '';
+  mostrar();
+  if (mensaje) error('entrar-error', mensaje);
+}
+async function llamarPanel(action, datos) {
+  try { return await llamar(action, { ...datos, sesion }); }
+  catch (x) { if (x.code === 'SESION') cerrar(x.message); throw x; }
+}
+
+/* ---------- Panel ---------- */
+let tickets = null, actual = null, limite = POR_PAGINA, cargando = false;
+
+// La hoja guarda "21/12/2026, 3:27:17 p. m."
+function aFecha(t) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?)?/i.exec(t);
+  if (!m) return null;
+  let h = Number(m[4] || 0);
+  if (m[7]) h = (h % 12) + (m[7].toLowerCase() === 'p' ? 12 : 0);
+  return new Date(Number(m[3]), m[2] - 1, Number(m[1]), h, Number(m[5] || 0), Number(m[6] || 0));
+}
+const limpio = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function estado(texto) { $('conteo').textContent = texto; $('estado-panel').textContent = texto; }
+async function cargar() {
+  if (cargando) return;
+  cargando = true; $('actualizar').disabled = true; estado('Cargando tickets…');
+  try {
+    const r = await llamarPanel('getTickets');
+    tickets = r.tickets.map((t) => ({ ...t, cuando: aFecha(t.fecha) })).sort((a, b) => (b.cuando || 0) - (a.cuando || 0));
+    const elegido = $('f-sistema').value;
+    llenar($('f-sistema'), [...new Set(tickets.map((t) => t.sistema))].filter(Boolean).sort().map((s) => [s, s]), 'Todos');
+    $('f-sistema').value = elegido;
+    actual = actual && tickets.find((t) => t.ticket === actual.ticket);
+    pintarLista(); pintarDetalle(); pintarResumen();
+    $('estado-panel').textContent = '';
+  } catch (x) { estado(x.message); avisar(x.message); }
+  cargando = false; $('actualizar').disabled = false;
+}
+
+function filtrados() {
+  const q = limpio($('buscar').value.trim()), est = $('f-estado').value, sis = $('f-sistema').value;
+  const desde = $('f-desde').value && new Date($('f-desde').value + 'T00:00:00'), hasta = $('f-hasta').value && new Date($('f-hasta').value + 'T23:59:59');
+  return tickets.filter((t) => (!est || t.estado === est) && (!sis || t.sistema === sis) &&
+    (!desde || (t.cuando && t.cuando >= desde)) && (!hasta || (t.cuando && t.cuando <= hasta)) &&
+    (!q || limpio(`${t.ticket} ${t.nombre} ${t.dni}`).includes(q)));
+}
+function pintarLista() {
+  if (!tickets) return;
+  const lista = filtrados(), pendientes = tickets.filter((t) => t.estado === 'Pendiente').length;
+  $('ver-pendientes').textContent = pendientes === 1 ? 'Ver el pendiente' : `Ver los ${pendientes} pendientes`; $('ver-pendientes').hidden = !pendientes;
+  $('conteo').textContent = lista.length === 1 ? '1 ticket' : `${lista.length} tickets`;
+  $('items').replaceChildren(...lista.slice(0, limite).map((t) => {
+    const abrir = el('button', { type: 'button', className: 'abrir', textContent: t.ticket });
+    const elegido = !!actual && actual.ticket === t.ticket;
+    abrir.setAttribute('aria-pressed', String(elegido));
+    const fila = el('tr', { className: elegido ? 'elegido' : '' },
+      el('th', { scope: 'row' }, abrir, el('small', { textContent: t.fecha })), el('td', { textContent: t.nombre }),
+      el('td', {}, el('div', { textContent: MOTIVO[t.motivo] || t.motivo }), el('small', { textContent: t.sistema })),
+      el('td', {}, chip(t.estado)));
+    fila.addEventListener('click', () => { actual = t; pintarLista(); pintarDetalle(); $('detalle').focus({ preventScroll: true }); if (innerWidth < 1080) $('detalle').scrollIntoView(); });
+    return fila;
+  }));
+  $('mas').hidden = lista.length <= limite;
+}
+const chip = (estado) => el('span', { className: estado === 'Atendido' ? 'chip ok' : 'chip', textContent: estado });
+function pintarDetalle() {
+  const t = actual;
+  if (!t) { $('detalle').replaceChildren(el('p', { className: 'suave', textContent: 'Elija un ticket de la lista para ver sus datos y responder.' })); return; }
+  const atendido = t.estado === 'Atendido';
+  const datos = [['Solicitante', t.nombre], ['DNI', t.dni], ['Fecha de nacimiento', t.fechaNacimiento], ['Sistema', t.sistema], ['MicroRed', t.microred], ['Establecimiento', t.establecimiento],
+    ['Correo', t.correo], ['WhatsApp', t.whatsapp], ['Profesión', t.profesion], ['N° de colegio', t.nroColegio], ['Contrato', t.modalidad], ['Fin de contrato', t.finContrato]].filter((p) => p[1]);
+  const ficha = el('div', {}, el('dl', {}, ...datos.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))),
+    t.descripcion ? el('p', { className: 'texto', textContent: t.descripcion }) : null);
+  let pie;
+  if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }));
+  else {
+    const area = el('textarea', { rows: 10, required: true, maxLength: 5000, value: (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
+    const correo = el('button', { type: 'button', className: 'btn', textContent: 'Enviar por correo' });
+    const wa = el('button', { type: 'button', className: 'btn claro', textContent: 'Enviar y abrir WhatsApp' });
+    correo.addEventListener('click', () => responder(t, area, [correo, wa], false));
+    wa.addEventListener('click', () => responder(t, area, [correo, wa], true));
+    pie = el('div', { className: 'responder' }, el('label', {}, 'Respuesta sugerida', area), el('div', { className: 'botones' }, correo, wa));
+  }
+  $('detalle').replaceChildren(el('div', { className: 'cabeza' }, el('h2', { textContent: t.ticket }), chip(t.estado)),
+    el('p', {}, el('strong', { textContent: MOTIVO[t.motivo] || t.motivo }), el('br'), el('span', { className: 'suave', textContent: t.fecha })), ficha, pie);
+}
+async function responder(t, area, botones, conWhatsapp) {
+  const respuesta = area.value.trim();
+  if (!respuesta) { avisar('Escriba la respuesta'); area.focus(); return; }
+  // La ventana se abre dentro del clic; después del envío, el navegador la bloquearía.
+  const ventana = conWhatsapp ? window.open('', '_blank') : null;
+  botones.forEach((b) => { b.disabled = true; });
+  try {
+    const r = await llamarPanel('responderTicket', { ticket: t.ticket, respuesta });
+    t.estado = 'Atendido'; t.respuesta = respuesta;
+    if (ventana) {
+      const texto = `Hola ${t.nombre}, respuesta a su ticket ${t.ticket}:\n\n${respuesta}\n\nÁrea de Soporte - Red de Salud Puerto Inca`;
+      ventana.opener = null;
+      ventana.location.href = `https://wa.me/51${t.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+    }
+    avisar(r.correoEnviado ? 'Respuesta enviada por correo' : 'Ticket marcado como atendido, pero el correo no salió. Avise por WhatsApp.');
+    pintarLista(); if (actual === t) pintarDetalle(); pintarResumen();
+  } catch (x) {
+    if (ventana) ventana.close();
+    avisar(x.message);
+    if (x.code === 'YA_ATENDIDO') cargar();
+    botones.forEach((b) => { b.disabled = false; });
+  }
+}
+
+/* ---------- Resumen ---------- */
+function contar(clave, max) {
+  const m = new Map();
+  tickets.forEach((t) => { const k = clave(t); if (k) m.set(k, (m.get(k) || 0) + 1); });
+  return [...m].sort((a, b) => b[1] - a[1]).slice(0, max);
+}
+function barras(titulo, datos) {
+  const mayor = Math.max(1, ...datos.map((d) => d[1]));
+  return el('section', { className: 'tarjeta' }, el('h2', { textContent: titulo }), ...datos.map(([k, v]) => {
+    const b = el('span'); b.style.width = `${(v / mayor) * 100}%`;
+    return el('div', { className: 'barra', title: `${k}: ${v} tickets` }, el('span', { textContent: k }), el('div', {}, b), el('b', { textContent: v }));
+  }));
+}
+function meses() {
+  const hoy = new Date(), datos = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+    datos.push([d, tickets.filter((t) => t.cuando && t.cuando.getFullYear() === d.getFullYear() && t.cuando.getMonth() === d.getMonth()).length]);
+  }
+  const mayor = Math.max(1, ...datos.map((d) => d[1]));
+  return el('section', { className: 'tarjeta' }, el('h2', { textContent: 'Tickets por mes, últimos 12 meses' }), el('div', { className: 'meses' }, ...datos.map(([d, v]) => {
+    const b = el('span'); b.style.height = `${(v / mayor) * 140}px`;
+    const mes = d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
+    return el('div', { title: `${mes} ${d.getFullYear()}: ${v} tickets` }, el('b', { textContent: v }), b, el('small', { textContent: mes }));
+  })));
+}
+function pintarResumen() {
+  const total = tickets.length, pend = tickets.filter((t) => t.estado === 'Pendiente'), at = total - pend.length;
+  const viejo = pend.reduce((m, t) => (t.cuando && (!m || t.cuando < m) ? t.cuando : m), null);
+  const dias = viejo ? Math.floor((Date.now() - viejo) / 864e5) : 0;
+  const cifra = (a, b, c) => el('div', { className: 'tarjeta' }, el('span', { className: 'suave', textContent: a }), el('strong', { textContent: b.toLocaleString('es-PE') }), el('span', { className: 'suave', textContent: c }));
+  $('cifras').replaceChildren(
+    cifra('Pendientes', pend.length, !viejo ? 'Todo al día' : dias === 0 ? 'El más antiguo es de hoy' : `El más antiguo: ${dias} ${dias === 1 ? 'día' : 'días'}`),
+    cifra('Atendidos', at, total ? `${Math.round((at / total) * 100)} % del total` : ''), cifra('Total', total, 'Todos los registros'));
+  $('graficos').replaceChildren(meses(), barras('Por motivo', contar((t) => MOTIVO[t.motivo] || 'Otro')), barras('Por sistema', contar((t) => t.sistema)),
+    barras('Por MicroRed', contar((t) => t.microred)), barras('Diez establecimientos con más tickets', contar((t) => t.establecimiento, 10)), barras('Diez profesiones con más tickets', contar((t) => t.profesion, 10)));
+}
+
+/* ---------- Navegación ---------- */
+function mostrar() {
+  let vista = location.hash.slice(1);
+  if ((vista === 'tickets' || vista === 'dashboard') && !sesion) vista = 'entrar';
+  else if (vista === 'entrar' && sesion) vista = 'dashboard';
+  const panel = vista === 'tickets' || vista === 'dashboard';
+  $('vista-formulario').hidden = panel || vista === 'entrar';
+  $('vista-entrar').hidden = vista !== 'entrar';
+  $('vista-panel').hidden = !panel;
+  $('ir-entrar').hidden = panel || vista === 'entrar'; $('ir-formulario').hidden = vista !== 'entrar'; $('salir').hidden = !panel;
+  if (vista === 'entrar') prepararGoogle();
+  if (!panel) return;
+  $('tickets').hidden = vista !== 'tickets'; $('dashboard').hidden = vista !== 'dashboard';
+  document.querySelectorAll('[data-seccion]').forEach((a) => { if (a.dataset.seccion === vista) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (!tickets) cargar();
+}
+['buscar', 'f-estado', 'f-sistema', 'f-desde', 'f-hasta'].forEach((id) => $(id).addEventListener('input', () => { limite = POR_PAGINA; pintarLista(); }));
+$('ver-pendientes').addEventListener('click', () => { $('f-estado').value = 'Pendiente'; $('f-sistema').value = $('f-desde').value = $('f-hasta').value = $('buscar').value = ''; pintarLista(); });
+$('mas').addEventListener('click', () => { limite += POR_PAGINA; pintarLista(); });
+$('actualizar').addEventListener('click', cargar);
+$('salir').addEventListener('click', () => { const s = sesion; cerrar(); llamar('logout', { sesion: s }).catch(() => {}); });
+window.addEventListener('hashchange', mostrar);
+mostrar();
