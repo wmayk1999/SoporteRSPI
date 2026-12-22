@@ -243,14 +243,12 @@ function pintarDetalle() {
   const ficha = el('div', {}, el('dl', {}, ...datos.map(([k, v]) => el('div', { className: ['Solicitante', 'Establecimiento', 'Correo'].includes(k) ? 'ancho' : '' }, el('dt', { textContent: k }), el('dd', { textContent: v })))),
     t.descripcion ? el('p', { className: 'texto', textContent: t.descripcion }) : null);
   let pie;
-  if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }));
+  if (atendido) pie = el('div', {}, el('strong', { textContent: 'Respuesta' }), el('p', { className: 'texto', textContent: t.respuesta || 'Sin texto registrado.' }), ...resultadoEnvio(t));
   else {
     const area = el('textarea', { rows: 10, required: true, maxLength: 5000, defaultValue: t.motivo === MOTIVO_2027 ? RESPUESTA_2027(t.sistema) : (RESPUESTAS[t.sistema] || {})[t.motivo] || RESPUESTA_GENERAL });
-    const correo = el('button', { type: 'button', className: 'btn', textContent: 'Enviar por correo' });
-    const wa = el('button', { type: 'button', className: 'btn claro', textContent: 'Enviar y abrir WhatsApp' });
-    correo.addEventListener('click', () => responder(t, area, [correo, wa], false));
-    wa.addEventListener('click', () => responder(t, area, [correo, wa], true));
-    pie = el('div', { className: 'responder' }, el('label', {}, 'Respuesta sugerida', area), el('div', { className: 'botones' }, correo, wa));
+    const enviar = el('button', { type: 'button', className: 'btn', textContent: 'Enviar respuesta' });
+    enviar.addEventListener('click', () => responder(t, area, enviar));
+    pie = el('div', { className: 'responder' }, el('label', {}, 'Respuesta sugerida', area), el('div', { className: 'botones' }, enviar), el('small', { textContent: enlaceWhatsapp(t, '') ? 'Se envía por correo y se abre WhatsApp con el mensaje listo.' : 'Se envía por correo. El ticket no tiene un WhatsApp válido.' }));
   }
   const volver = el('button', { type: 'button', className: 'btn claro volver', textContent: '← Volver a la lista' });
   volver.addEventListener('click', () => history.back());
@@ -301,28 +299,40 @@ async function cargarPapelera() {
     }));
   } catch (x) { $('estado-papelera').textContent = x.message; }
 }
-async function responder(t, area, botones, conWhatsapp) {
+function enlaceWhatsapp(t, respuesta) {
+  const numero = t.whatsapp.replace(/\D/g, '').slice(-9);
+  if (!/^9\d{8}$/.test(numero)) return '';
+  const texto = `Hola ${t.nombre}, respuesta a su ticket ${t.ticket}:\n\n${respuesta}\n\nÁrea de Soporte - Red de Salud Puerto Inca`;
+  return `https://wa.me/51${numero}?text=${encodeURIComponent(texto)}`;
+}
+// Queda fijo en el ticket: al enviar, WhatsApp tapa la página y un aviso breve no se vería.
+function resultadoEnvio(t) {
+  if (!t.envio) return [];
+  const enlace = enlaceWhatsapp(t, t.respuesta);
+  const abrir = enlace && (!t.envio.correo || !t.envio.whatsapp);
+  return [el('p', { className: t.envio.correo ? 'suave' : 'error', textContent: t.envio.correo ? 'Correo enviado.' : `El correo no salió, pero el ticket quedó como atendido. ${enlace ? 'Avise por WhatsApp.' : 'Avise a la persona por otro medio.'}` }),
+    abrir ? el('a', { className: 'btn', href: enlace, target: '_blank', rel: 'noopener', textContent: 'Abrir WhatsApp' }) : null].filter(Boolean);
+}
+async function responder(t, area, enviar) {
   const respuesta = area.value.trim();
   if (!respuesta) { avisar('Escriba la respuesta'); area.focus(); return; }
+  const enlace = enlaceWhatsapp(t, respuesta);
   // La ventana se abre dentro del clic; después del envío, el navegador la bloquearía.
-  const ventana = conWhatsapp ? window.open('', '_blank') : null;
-  botones.forEach((b) => { b.disabled = true; });
-  botones[conWhatsapp ? 1 : 0].classList.add('cargando');
+  const ventana = enlace ? window.open('', '_blank') : null;
+  if (ventana) { ventana.opener = null; ventana.document.title = 'WhatsApp'; ventana.document.body.textContent = 'Enviando la respuesta. En un momento se abre WhatsApp…'; }
+  enviar.disabled = true; enviar.classList.add('cargando');
   try {
     const r = await llamarPanel('responderTicket', { ticket: t.ticket, respuesta });
     t.estado = 'Atendido'; t.respuesta = respuesta; t.respondido = Date.now();
-    if (ventana) {
-      const texto = `Hola ${t.nombre}, respuesta a su ticket ${t.ticket}:\n\n${respuesta}\n\nÁrea de Soporte - Red de Salud Puerto Inca`;
-      ventana.opener = null;
-      ventana.location.href = `https://wa.me/51${t.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
-    }
-    avisar(r.correoEnviado ? 'Respuesta enviada por correo' : 'Ticket marcado como atendido, pero el correo no salió. Avise por WhatsApp.');
+    t.envio = { correo: r.correoEnviado, whatsapp: !!ventana };
+    if (ventana) ventana.location.href = enlace;
+    avisar(r.correoEnviado ? 'Respuesta enviada por correo' : 'El correo no salió. Revise el ticket.');
     pintarLista(); if (actual === t) pintarDetalle(); pintarResumen();
   } catch (x) {
     if (ventana) ventana.close();
     avisar(x.message);
     if (x.code === 'YA_ATENDIDO') cargar();
-    botones.forEach((b) => { b.disabled = false; b.classList.remove('cargando'); });
+    enviar.disabled = false; enviar.classList.remove('cargando');
   }
 }
 

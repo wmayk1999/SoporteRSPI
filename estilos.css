@@ -103,6 +103,7 @@ dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,
 dt{font-size:13px;color:var(--suave)}
 dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .texto{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px;padding:12px 14px;background:var(--fondo);border-radius:8px}
+#detalle .texto+p{margin:14px 0}
 .responder{display:flex;flex-direction:column;gap:14px}
 [aria-invalid=true]{border:2px solid #a32015}
 label .error{font-size:14px}
