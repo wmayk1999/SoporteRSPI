@@ -79,28 +79,29 @@ nav button{margin-left:auto}
 .meses span{width:min(24px,75%);background:var(--azul);border-radius:4px 4px 0 0}
 .meses small{width:100%;border-top:1px solid #a9b8c8;padding-top:8px;text-align:center;font-size:12px}
 
-.tickets{max-width:1320px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px}
+.tickets{max-width:1560px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px}
 .tickets>section{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px}
 .filtros label:last-child{grid-column:1/-1}
 .tabla{overflow-x:auto;background:#fff;border:1px solid var(--linea);border-radius:10px}
-table{width:100%;min-width:600px;border-collapse:separate;border-spacing:0}
-th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--linea);overflow-wrap:anywhere}
+table{width:100%;min-width:700px;table-layout:fixed;font-size:14px;border-collapse:separate;border-spacing:0}
+th,td{padding:12px 10px;text-align:left;border-bottom:1px solid var(--linea);overflow-wrap:anywhere}
 tbody tr:last-child>*{border-bottom:0}
 thead th{font-size:13px;color:var(--suave)}
-thead th:nth-child(1){width:26%}thead th:nth-child(2){width:32%}thead th:nth-child(3){width:26%}
+thead th:nth-child(1){width:178px}thead th:nth-child(3){width:90px}thead th:nth-child(6){width:106px}
 tbody tr{cursor:pointer}
 tbody tr:hover>*{background:#f3f6fa}
 tbody tr.elegido>*{background:#e8f1fb}
 td small,th small{display:block}
+th small{font-size:12px}
 .abrir{border:0;background:none;padding:0;font-weight:600;color:var(--azul);cursor:pointer;text-align:left}
 .paginas{display:flex;align-items:center;justify-content:center;gap:16px;font-variant-numeric:tabular-nums}
 .paginas .btn:disabled{cursor:default}
-#detalle{flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:18px;outline:0}
+#detalle{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:18px;outline:0}
 #detalle h2{font-size:20px}
-.chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff0d6;color:#7a4300}
+.chip{display:inline-block;white-space:nowrap;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#fff0d6;color:#7a4300}
 .chip.ok{background:#e1f3e8;color:#17603a}
-dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px}
 dt{font-size:13px;color:var(--suave)}
 dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .texto{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px;padding:12px 14px;background:var(--fondo);border-radius:8px}
@@ -109,7 +110,7 @@ dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 [aria-invalid=true]{border:2px solid #a32015}
 label .error{font-size:14px}
 .volver{display:none}
-@media(max-width:1079px){
+@media(max-width:1239px){
 .tickets>#detalle{display:none}
 .tickets.abierto>section{display:none}
 .tickets.abierto>#detalle{display:flex}
@@ -143,7 +144,7 @@ input,select,textarea{min-height:50px}
 .cifras .tarjeta:last-child{grid-column:1/-1}
 .filtros{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tabla{overflow:visible;border:0;background:none}
-table{min-width:0;display:block}
+table{min-width:0;display:block;font-size:15px}
 thead{display:none}
 tbody{display:flex;flex-direction:column;gap:10px}
 tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px;background:#fff;border:1px solid var(--linea);border-radius:10px}
@@ -151,7 +152,10 @@ tbody tr.elegido{border-color:var(--azul);background:#e8f1fb}
 tbody tr>*,tbody tr:hover>*,tbody tr.elegido>*{border:0;padding:0;background:none}
 tbody td:nth-child(2){grid-column:1/-1;grid-row:2;font-weight:600}
 tbody td:nth-child(3){grid-column:1/-1;grid-row:3}
-tbody td:nth-child(4){grid-column:2;grid-row:1}
+tbody td:nth-child(3)::before{content:"DNI ";color:var(--suave)}
+tbody td:nth-child(4){grid-column:1/-1;grid-row:4}
+tbody td:nth-child(5){grid-column:1/-1;grid-row:5}
+tbody td:nth-child(6){grid-column:2;grid-row:1}
 #nombre-completo:not(:empty){display:block}
 .paginas{justify-content:space-between;gap:8px}
 .paginas .btn{padding:10px 14px}

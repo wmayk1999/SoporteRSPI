@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, props, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter((h) => h != null)); return n; };
 const MOTIVO = Object.fromEntries(MOTIVOS);
-const POR_PAGINA = 20;
+const POR_PAGINA = 15;
 
 class ErrorServicio extends Error { constructor(mensaje, code) { super(mensaje); this.code = code; } }
 
@@ -21,7 +21,7 @@ let avisoId;
 function avisar(texto) { $('aviso').textContent = texto; $('aviso').hidden = false; clearTimeout(avisoId); avisoId = setTimeout(() => { $('aviso').hidden = true; }, 6000); }
 function error(id, texto) { $(id).textContent = texto || ''; $(id).hidden = !texto; }
 
-const ES_ANGOSTO = matchMedia('(max-width:1079px)'); // el mismo corte que estilos.css
+const ES_ANGOSTO = matchMedia('(max-width:1239px)'); // el mismo corte que estilos.css
 
 /* ---------- Formulario ---------- */
 const form = $('form'), campo = form.elements;
@@ -219,7 +219,7 @@ function pintarLista() {
     const elegido = !!actual && actual.ticket === t.ticket;
     abrir.setAttribute('aria-pressed', String(elegido));
     const fila = el('tr', { className: elegido ? 'elegido' : '' },
-      el('th', { scope: 'row' }, abrir, el('small', { textContent: t.fecha })), el('td', { textContent: t.nombre }),
+      el('th', { scope: 'row' }, abrir, el('small', { textContent: t.fecha })), el('td', { textContent: t.nombre }), el('td', { textContent: t.dni }), el('td', { textContent: t.establecimiento }),
       el('td', {}, el('div', { textContent: MOTIVO[t.motivo] || t.motivo }), el('small', { textContent: t.sistema })),
       el('td', {}, chip(t.estado)));
     fila.addEventListener('click', () => { actual = t; pintarLista(); pintarDetalle(); abrirDetalle(); });
