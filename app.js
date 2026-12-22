@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, props, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter((h) => h != null)); return n; };
 const MOTIVO = Object.fromEntries(MOTIVOS);
-const POR_PAGINA = 50;
+const POR_PAGINA = 20;
 
 class ErrorServicio extends Error { constructor(mensaje, code) { super(mensaje); this.code = code; } }
 
@@ -124,7 +124,7 @@ async function entrar(respuesta) {
   } catch (x) { error('entrar-error', x.message); }
 }
 function cerrar(mensaje) {
-  sesion = null; tickets = null; actual = null;
+  sesion = null; tickets = null; actual = null; papelera = []; pagina = paginaPapelera = 1;
   sessionStorage.removeItem('sesion');
   $('tickets').classList.remove('abierto');
   if ($('confirmar').open) $('confirmar').close();
@@ -139,7 +139,7 @@ async function llamarPanel(action, datos) {
 }
 
 /* ---------- Panel ---------- */
-let tickets = null, actual = null, limite = POR_PAGINA, cargando = false, ultimaCarga = 0, conPapelera = false;
+let tickets = null, actual = null, pagina = 1, cargando = false, ultimaCarga = 0, conPapelera = false;
 const quitados = new Map(); // ticket: hora en que se eliminó aquí
 const CADA = 30 * 60000; // el panel se actualiza solo cada 30 minutos
 
@@ -199,12 +199,22 @@ function filtrados() {
     (!desde || (t.cuando && t.cuando >= desde)) && (!hasta || (t.cuando && t.cuando <= hasta)) &&
     (!q || limpio(`${t.ticket} ${t.nombre} ${t.dni}`).includes(q)));
 }
+const dePagina = (lista, n) => lista.slice((n - 1) * POR_PAGINA, n * POR_PAGINA);
+/** Dibuja los botones y devuelve la página vigente: si la lista se acortó, la última que exista. */
+function pintarPaginas(caja, total, n, ir) {
+  const ultima = Math.max(1, Math.ceil(total / POR_PAGINA)), actual = Math.min(n, ultima);
+  const boton = (texto, destino) => { const b = el('button', { type: 'button', className: 'btn claro', textContent: texto, disabled: destino < 1 || destino > ultima }); b.addEventListener('click', () => ir(destino)); return b; };
+  caja.hidden = ultima === 1;
+  caja.replaceChildren(boton('Anterior', actual - 1), el('span', { textContent: `Página ${actual} de ${ultima}` }), boton('Siguiente', actual + 1));
+  return actual;
+}
 function pintarLista() {
   if (!tickets) return;
   const lista = filtrados(), pendientes = tickets.filter((t) => t.estado === 'Pendiente').length;
   $('ver-pendientes').textContent = pendientes === 1 ? 'Ver el pendiente' : `Ver los ${pendientes} pendientes`; $('ver-pendientes').hidden = !pendientes;
+  pagina = pintarPaginas($('paginas'), lista.length, pagina, (n) => { pagina = n; pintarLista(); $('conteo').scrollIntoView(); });
   $('conteo').textContent = lista.length === 1 ? '1 ticket' : `${lista.length} tickets`;
-  $('items').replaceChildren(...lista.slice(0, limite).map((t) => {
+  $('items').replaceChildren(...dePagina(lista, pagina).map((t) => {
     const abrir = el('button', { type: 'button', className: 'abrir', textContent: t.ticket });
     const elegido = !!actual && actual.ticket === t.ticket;
     abrir.setAttribute('aria-pressed', String(elegido));
@@ -215,7 +225,6 @@ function pintarLista() {
     fila.addEventListener('click', () => { actual = t; pintarLista(); pintarDetalle(); abrirDetalle(); });
     return fila;
   }));
-  $('mas').hidden = lista.length <= limite;
 }
 // En celular y tablet el ticket ocupa la pantalla; el botón Atrás del equipo vuelve a la lista.
 let altura = 0;
@@ -277,26 +286,30 @@ $('confirmar-si').addEventListener('click', eliminar);
 $('confirmar-no').addEventListener('click', () => $('confirmar').close());
 $('confirmar').addEventListener('cancel', (e) => { if ($('confirmar-si').disabled) e.preventDefault(); });
 
+let papelera = [], paginaPapelera = 1;
+function pintarPapelera() {
+  paginaPapelera = pintarPaginas($('paginas-papelera'), papelera.length, paginaPapelera, (n) => { paginaPapelera = n; pintarPapelera(); $('papelera').scrollIntoView(); });
+  $('estado-papelera').textContent = papelera.length ? '' : 'La papelera está vacía.';
+  $('eliminados').replaceChildren(...dePagina(papelera, paginaPapelera).map((t) => {
+    const boton = el('button', { type: 'button', className: 'btn claro', textContent: 'Restaurar' });
+    const fila = el('div', { className: 'tarjeta' }, el('div', {}, el('strong', { textContent: t.ticket }), el('small', { textContent: t.fecha })), el('div', { textContent: t.nombre }),
+      el('div', {}, MOTIVO[t.motivo] || t.motivo, el('small', { textContent: t.sistema })), el('div', {}, el('small', { textContent: 'Eliminado' }), t.eliminado), boton);
+    boton.addEventListener('click', async () => {
+      boton.disabled = true; boton.classList.add('cargando');
+      try {
+        await llamarPanel('restaurarTicket', { ticket: t.ticket });
+        quitados.delete(t.ticket); papelera = papelera.filter((x) => x !== t); pintarPapelera(); avisar(`Ticket ${t.ticket} restaurado`);
+        cargar();
+      } catch (x) { avisar(x.message); boton.disabled = false; boton.classList.remove('cargando'); }
+    });
+    return fila;
+  }));
+}
 async function cargarPapelera() {
   $('eliminados').replaceChildren(); $('estado-papelera').textContent = 'Cargando la papelera…';
   try {
     const lista = (await llamarPanel('getPapelera')).tickets.sort((a, b) => (aFecha(b.eliminado) || 0) - (aFecha(a.eliminado) || 0));
-    $('estado-papelera').textContent = lista.length ? '' : 'La papelera está vacía.';
-    $('eliminados').replaceChildren(...lista.map((t) => {
-      const boton = el('button', { type: 'button', className: 'btn claro', textContent: 'Restaurar' });
-      const fila = el('div', { className: 'tarjeta' }, el('div', {}, el('strong', { textContent: t.ticket }), el('small', { textContent: t.fecha })), el('div', { textContent: t.nombre }),
-        el('div', {}, MOTIVO[t.motivo] || t.motivo, el('small', { textContent: t.sistema })), el('div', {}, el('small', { textContent: 'Eliminado' }), t.eliminado), boton);
-      boton.addEventListener('click', async () => {
-        boton.disabled = true; boton.classList.add('cargando');
-        try {
-          await llamarPanel('restaurarTicket', { ticket: t.ticket });
-          quitados.delete(t.ticket); fila.remove(); avisar(`Ticket ${t.ticket} restaurado`);
-          if (!$('eliminados').children.length) $('estado-papelera').textContent = 'La papelera está vacía.';
-          cargar();
-        } catch (x) { avisar(x.message); boton.disabled = false; boton.classList.remove('cargando'); }
-      });
-      return fila;
-    }));
+    papelera = lista; pintarPapelera();
   } catch (x) { $('estado-papelera').textContent = x.message; }
 }
 function enlaceWhatsapp(t, respuesta) {
@@ -392,9 +405,8 @@ function mostrar() {
   if (!tickets) cargar();
   if (vista === 'papelera') cargarPapelera();
 }
-['buscar', 'f-estado', 'f-sistema', 'f-desde', 'f-hasta'].forEach((id) => $(id).addEventListener('input', () => { limite = POR_PAGINA; pintarLista(); }));
-$('ver-pendientes').addEventListener('click', () => { $('f-estado').value = 'Pendiente'; $('f-sistema').value = $('f-desde').value = $('f-hasta').value = $('buscar').value = ''; pintarLista(); });
-$('mas').addEventListener('click', () => { limite += POR_PAGINA; pintarLista(); });
+['buscar', 'f-estado', 'f-sistema', 'f-desde', 'f-hasta'].forEach((id) => $(id).addEventListener('input', () => { pagina = 1; pintarLista(); }));
+$('ver-pendientes').addEventListener('click', () => { $('f-estado').value = 'Pendiente'; $('f-sistema').value = $('f-desde').value = $('f-hasta').value = $('buscar').value = ''; pagina = 1; pintarLista(); });
 $('actualizar').addEventListener('click', () => { revisarVersion(); cargar(); if (!$('papelera').hidden) cargarPapelera(); });
 $('salir').addEventListener('click', () => { const s = sesion; cerrar(); llamar('logout', { sesion: s }).catch(() => {}); });
 /* ---------- Versión nueva ---------- */
